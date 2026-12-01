@@ -7,7 +7,24 @@
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--tx:#1c2430;--mu:#6b7686;--bd:#e1e5ea;--ac:#2563eb;--up:#16a34a;--dn:#dc2626;--nt:#9aa4b2}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1218;--card:#171d26;--tx:#e6eaf0;--mu:#8b96a6;--bd:#2a3340;--ac:#4f8cff;--up:#34d27b;--dn:#ff5d5d;--nt:#6b7686}}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1218;--card:#171d26;--tx:#e6eaf0;--mu:#8b96a6;--bd:#2a3340;--ac:#4f8cff;--up:#34d27b;--dn:#ff5d5d;--nt:#6b7686}}
+:root[data-theme=dark]{--bg:#0e1218;--card:#171d26;--tx:#e6eaf0;--mu:#8b96a6;--bd:#2a3340;--ac:#4f8cff;--up:#34d27b;--dn:#ff5d5d;--nt:#6b7686}
+:root[data-theme=light]{--bg:#f6f7f9;--card:#fff;--tx:#1c2430;--mu:#6b7686;--bd:#e1e5ea;--ac:#2563eb;--up:#16a34a;--dn:#dc2626;--nt:#9aa4b2}
+body{transition:background .2s,color .2s}.card{transition:background .2s,border-color .2s;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px}
+.tf{transition:transform .12s,border-color .12s}.tf:hover{transform:translateY(-2px);border-color:var(--ac)}
+.pill{display:inline-block;padding:0 9px;border-radius:999px;font-size:12px;border:1px solid currentColor}
+tr:hover td{background:color-mix(in srgb,var(--ac) 6%,transparent)}
+button:hover{border-color:var(--ac)}button:disabled{opacity:.6;cursor:wait}
+.hero{border-left:4px solid var(--nt)}.hero.up{border-left-color:var(--up)}.hero.dn{border-left-color:var(--dn)}
+summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--mu)}
+.prog{height:4px;background:var(--bd);border-radius:2px;margin-top:10px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--ac);transition:width .25s}
+.skel{height:160px;border-radius:10px;margin-bottom:14px;background:linear-gradient(90deg,var(--bd),transparent,var(--bd));background-size:200% 100%;animation:sh 1.2s infinite}@keyframes sh{to{background-position:-200% 0}}
+.sticky{position:sticky;top:8px;z-index:5;display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 14px}
+#out .card>h2{cursor:pointer;user-select:none}#out .card>h2::after{content:' ▾';color:var(--mu)}#out .card.shut>h2::after{content:' ▸'}#out .card.shut>:not(h2){display:none}
+.hc{text-align:center;min-width:56px}.sub{height:110px}.lab{font-size:11px;color:var(--mu);margin-top:6px}
+@media(max-width:600px){main{padding:10px}.row>label,.row>button{flex:1 1 45%}input,select{width:100%}.big{font-size:18px}th,td{padding:8px 6px}button,input,select,.chip,.tf{min-height:40px}}
+@media print{.top button,#go,#save,#md,#pr,#wl,.prog,#skel,.sticky{display:none}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,sans-serif}
 main{max-width:1000px;margin:0 auto;padding:16px}
 h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 10px}
@@ -34,14 +51,17 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);white-sp
 </head>
 <body>
 <main>
-<h1>Market Bias Analyzer</h1>
-<p class="muted">Rule-based technical analysis across multiple timeframes. Educational only, not financial advice.</p>
+<div class="top"><div><h1>Market Bias Analyzer</h1>
+<p class="muted">Rule-based technical analysis across multiple timeframes. Educational only, not financial advice.</p></div>
+<button id="theme" title="Toggle light/dark mode">🌙 Dark</button></div>
 
-<div class="card">
+<details class="card" id="ctl" open><summary>Settings</summary>
  <div class="row">
   <label>Market<select id="mkt"><option value="bin">Crypto (Binance)</option><option value="td">Stocks / Forex (Twelve Data)</option></select></label>
   <label>Symbol<input id="sym" list="presets" value="BTCUSDT" size="12"></label>
   <label id="keyw" class="hide">Twelve Data API key<input id="key" type="password" placeholder="paste key" size="18"></label>
+  <label>Compare with<input id="cmp" placeholder="ETHUSDT, SOLUSDT" size="18"></label>
+  <label>Auto-refresh<select id="ar"><option value="0">Off</option><option value="60">1 min</option><option value="300">5 min</option></select></label>
   <button class="p" id="go">Analyze</button>
   <button id="save">★ Save</button>
  </div>
@@ -49,15 +69,20 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);white-sp
  <div class="row" style="margin-top:10px" id="tfs"></div>
  <div class="chips" id="wl"></div>
  <p class="muted" id="hint"></p>
-</div>
+ <div class="prog hide"><i id="pbar"></i></div>
+</details>
 
+<div id="skel" class="skel hide"></div>
 <div id="out" class="hide">
+ <div class="card sticky" id="sticky"></div>
  <div class="card"><h2>Overall bias</h2><div id="overall"></div></div>
  <div class="card"><h2>Timeframes <span class="muted">(click one for detail)</span></h2><div class="grid" id="tfgrid"></div></div>
- <div class="card"><h2 id="dtitle">Chart</h2><div id="chart"></div></div>
+ <div class="card"><h2>Indicator heatmap <span class="muted">(rows: indicators, columns: timeframes)</span></h2><div class="scroll"><table id="heat"></table></div></div>
+ <div class="card"><h2 id="dtitle">Chart</h2><div id="chart"></div><div class="lab">RSI 14</div><div id="p-rsi" class="sub"></div><div class="lab">MACD</div><div id="p-macd" class="sub"></div><div class="lab">Stochastic RSI</div><div id="p-srsi" class="sub"></div></div>
  <div class="card"><h2>Indicators</h2><div class="scroll"><table id="ind"></table></div></div>
  <div class="card"><h2>Levels &amp; volatility</h2><div id="lv"></div></div>
  <div class="card"><h2>Backtest of the composite signal <span class="muted">(selected timeframe)</span></h2><div id="bt"></div></div>
+ <div class="card hide" id="cmpc"><h2>Comparison</h2><div class="scroll"><table id="cmpt"></table></div></div>
  <div class="row"><button id="md">Download report (.md)</button><button id="pr">Print / save PDF</button></div>
 </div>
 <p id="msg" class="muted"></p>
@@ -124,20 +149,35 @@ async function fetchC(mkt,sym,tf,key){
  return d.values.reverse().map(k=>({t:Date.parse(k.datetime.replace(' ','T')+'Z')/1000,o:+k.open,h:+k.high,l:+k.low,c:+k.close,v:+(k.volume||0)}))}
 
 /* ---------- analysis ---------- */
-async function run(){
- const mkt=$('#mkt').value,sym=$('#sym').value.trim(),key=$('#key').value.trim(),tfs=[...document.querySelectorAll('#tfs input:checked')].map(x=>x.value);
- if(!sym||!tfs.length)return;if(mkt=='td'&&!key){$('#msg').innerHTML='<span class="err">Enter a Twelve Data API key.</span>';return}
+const INFO={EMA:'Exponential moving average: price above it suggests an uptrend.',MACD:'Momentum from two EMAs; a positive, rising histogram is bullish.',ADX:'Trend strength, not direction (above 25 = trending); DI lines give direction.',RSI:'Relative Strength Index: below 30 oversold, above 70 overbought.',StochRSI:'Stochastic applied to RSI. Faster; below 20 oversold, above 80 overbought.',Stochastic:'Close vs recent range; below 20 oversold, above 80 overbought.',CCI:'Deviation from average price; beyond ±100 marks a stretched move.',Williams:'Inverted stochastic; below -80 oversold, above -20 overbought.',Bollinger:'Position within volatility bands; below 0 means under the lower band.',OBV:'Cumulative volume flow; above its average suggests accumulation.',MFI:'Volume-weighted RSI; below 20 oversold, above 80 overbought.'};
+const info=n=>INFO[Object.keys(INFO).find(k=>n.startsWith(k))]||'';
+const pt=(v,r)=>{const t=Math.PI*(1-(v+1)/2);return[100+r*Math.cos(t),100-r*Math.sin(t)]};
+function gauge(v){const seg=(a,b,c)=>{const[p,q]=pt(a,80),[u,w]=pt(b,80);return`<path d="M${p} ${q}A80 80 0 0 1 ${u} ${w}" stroke="var(--${c})" stroke-width="14" fill="none"/>`},[x,y]=pt(v,62);
+ return`<svg viewBox="0 0 200 112" width="220" role="img" aria-label="Bias gauge">${seg(-1,-.15,'dn')}${seg(-.15,.15,'nt')}${seg(.15,1,'up')}<line x1="100" y1="100" x2="${x}" y2="${y}" stroke="var(--tx)" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="5" fill="var(--tx)"/></svg>`}
+const heatBg=v=>`background:color-mix(in srgb,var(--${v>=0?'up':'dn'}) ${Math.round(Math.min(Math.abs(v),1)*70)}%,transparent)`;
+function heat(){const tl=Object.keys(R.res),names=[];tl.forEach(t=>R.res[t].S.rows.forEach(r=>names.includes(r.name)||names.push(r.name)));
+ $('#heat').innerHTML='<tr><th>Indicator</th>'+tl.map(t=>`<th class="hc">${t}</th>`).join('')+'</tr>'+names.map(n=>`<tr><td title="${info(n)}">${n}</td>`+tl.map(t=>{const r=R.res[t].S.rows.find(x=>x.name==n);return r?`<td class="hc" style="${heatBg(r.s)}" title="${r.val}">${sg(r.s)}</td>`:'<td class="hc nt">–</td>'}).join('')+'</tr>').join('')+'<tr><th>Composite</th>'+tl.map(t=>`<th class="hc" style="${heatBg(R.res[t].S.total)}">${sg(R.res[t].S.total)}</th>`).join('')+'</tr>'}
+async function analyze(mkt,sym,key,tfs,prog){const res={};let k=0;
+ for(const tf of tfs){const C=await fetchC(mkt,sym,tf,key);if(C.length<60)throw new Error(`Not enough data for ${sym} ${tf}`);const I=calc(C);res[tf]={I,S:scoreAt(I,C.length-1)};prog&&prog(++k,tfs.length,tf);if(mkt=='td')await new Promise(r=>setTimeout(r,900))}
+ let ws=0,w=0;for(const tf in res){ws+=res[tf].S.total*TFS[tf].w;w+=TFS[tf].w}const overall=ws/w;
+ return{sym,mkt,res,overall,agree:Object.values(res).filter(x=>Math.sign(x.S.total)==Math.sign(overall)&&Math.abs(x.S.total)>.05).length,n:tfs.length,time:new Date().toISOString()}}
+async function run(auto){
+ const mkt=$('#mkt').value,sym=$('#sym').value.trim(),key=$('#key').value.trim(),tfs=[...document.querySelectorAll('#tfs input:checked')].map(x=>x.value),extra=$('#cmp').value.split(',').map(x=>x.trim()).filter(Boolean);
+ if(!sym||!tfs.length||$('#go').disabled)return;
+ if(mkt=='td'&&!key){$('#msg').innerHTML='<span class="err">Enter a Twelve Data API key.</span>';return}
  if(mkt=='td')st.set('tdkey',key);
- $('#go').disabled=true;const res={};R=null;
- try{for(const tf of tfs){$('#msg').textContent=`Loading ${tf}…`;
-   const C=await fetchC(mkt,sym,tf,key);if(C.length<60)throw new Error(`Not enough data for ${tf}`);
-   const I=calc(C);res[tf]={I,S:scoreAt(I,C.length-1)};if(mkt=='td')await new Promise(r=>setTimeout(r,900))}
-  let ws=0,w=0;for(const tf in res){ws+=res[tf].S.total*TFS[tf].w;w+=TFS[tf].w}
-  const overall=ws/w,agree=Object.values(res).filter(x=>Math.sign(x.S.total)==Math.sign(overall)&&Math.abs(x.S.total)>.05).length;
-  R={sym,mkt,res,overall,agree,n:tfs.length,time:new Date().toISOString()};sel=tfs.includes('1D')?'1D':tfs[tfs.length-1];
-  $('#msg').textContent='';render()}
+ $('#go').disabled=true;const pb=$('#pbar').parentElement;pb.classList.remove('hide');$('#pbar').style.width='0';if(!R)$('#skel').classList.remove('hide');
+ try{R=await analyze(mkt,sym,key,tfs,(k,n,tf)=>{$('#pbar').style.width=(k/n*100)+'%';$('#msg').textContent=`Loaded ${tf} (${k}/${n})…`});
+  if(!sel||!R.res[sel])sel=tfs.includes('1D')?'1D':tfs[tfs.length-1];
+  $('#msg').textContent='';render();if(!auto&&innerWidth<600)$('#ctl').open=false;
+  await compare(extra,mkt,key,tfs)}
  catch(e){$('#msg').innerHTML='<span class="err">'+e.message+'</span> (check the symbol, key, or network/region restrictions)'}
- $('#go').disabled=false}
+ $('#skel').classList.add('hide');pb.classList.add('hide');$('#go').disabled=false}
+async function compare(list,mkt,key,tfs){const c=$('#cmpc');if(!list.length){c.classList.add('hide');return}
+ c.classList.remove('hide');const rows=[R];
+ for(const x of list){$('#msg').textContent='Comparing '+x+'…';try{rows.push(await analyze(mkt,x,key,tfs))}catch(e){rows.push({sym:x,err:1})}}
+ $('#msg').textContent='';
+ $('#cmpt').innerHTML='<tr><th>Symbol</th><th>Bias</th><th>Score</th><th>Agree</th>'+tfs.map(t=>`<th class="hc">${t}</th>`).join('')+'</tr>'+rows.map(r=>r.err?`<tr><td>${r.sym}</td><td colspan="${3+tfs.length}" class="err">failed to load</td></tr>`:`<tr><td><b>${r.sym}</b></td><td><span class="pill ${cls(r.overall)}">${lbl(r.overall)}</span></td><td>${sg(r.overall)}</td><td>${r.agree}/${r.n}</td>`+tfs.map(t=>`<td class="hc" style="${heatBg(r.res[t].S.total)}">${sg(r.res[t].S.total)}</td>`).join('')+'</tr>').join('')}
 
 function bar(s){const w=Math.abs(s)*50;return`<div class="bar"><i style="left:${s>=0?50:50-w}%;width:${w}%;background:var(--${s>=0?'up':'dn'})"></i></div>`}
 function render(){$('#out').classList.remove('hide');
@@ -147,14 +187,15 @@ function render(){$('#out').classList.remove('hide');
  let note='';const H=avg(hi),L=avg(lo);
  if(H!=null&&L!=null&&Math.sign(H)!=Math.sign(L)&&Math.abs(H)>.1&&Math.abs(L)>.1)note=` Higher timeframes lean ${lbl(H).toLowerCase()} while lower ones lean ${lbl(L).toLowerCase()}, so conditions are mixed: a possible pullback or early reversal.`;
  R.summary=`${sym}: overall bias ${lbl(overall).toLowerCase()} (score ${sg(overall)}). ${agree} of ${n} timeframes agree with this direction.${note}`;
- $('#overall').innerHTML=`<div class="big ${cls(overall)}">${lbl(overall)} <span class="muted">${sg(overall)}</span></div>${bar(overall)}<p>${R.summary}</p><p class="muted">Confluence: ${agree}/${n} timeframes. Higher timeframes carry more weight.</p>`;
+ {const pc=$('#overall').parentElement.classList;pc.add('hero');pc.remove('up','dn','nt');pc.add(cls(overall))}
+ $('#overall').innerHTML=`<div style="text-align:center">${gauge(overall)}</div><div class="big ${cls(overall)}">${lbl(overall)} <span class="muted">${sg(overall)}</span></div><p>${R.summary}</p><p class="muted">Confluence: ${agree}/${n} timeframes. Higher timeframes carry more weight.</p>`;
  $('#tfgrid').innerHTML=tfl.map(t=>{const s=res[t].S.total;return`<div class="tf ${t==sel?'on':''}" data-t="${t}"><b>${t}</b><div class="${cls(s)}">${lbl(s)}</div><div class="muted">${sg(s)}</div>${bar(s)}</div>`}).join('');
  document.querySelectorAll('.tf').forEach(e=>e.onclick=()=>{sel=e.dataset.t;render()});
- detail()}
+ $('#sticky').innerHTML=`<b>${sym}</b><span class="${cls(overall)}"><b>${lbl(overall)}</b> ${sg(overall)}</span><span class="muted">Updated ${new Date().toLocaleTimeString()}</span>`;heat();detail()}
 
 function detail(){const{I,S}=R.res[sel],C=I.C,i=C.length-1;
  $('#dtitle').textContent=`${R.sym} · ${sel} chart (candles, EMA 20/50, Bollinger)`;
- $('#ind').innerHTML='<tr><th>Category</th><th>Indicator</th><th>Value</th><th>Signal</th><th>Score</th></tr>'+S.rows.map(r=>`<tr><td>${r.cat}</td><td>${r.name}</td><td>${r.val}</td><td class="${cls(r.s)}">${sig(r.s)}</td><td>${sg(r.s)}</td></tr>`).join('')+
+ $('#ind').innerHTML='<tr><th>Category</th><th>Indicator</th><th>Value</th><th>Signal</th><th>Score</th></tr>'+S.rows.map(r=>`<tr><td>${r.cat}</td><td title="${info(r.name)}">${r.name} ⓘ</td><td>${r.val}</td><td><span class="pill ${cls(r.s)}">${sig(r.s)}</span></td><td>${sg(r.s)}</td></tr>`).join('')+
   '<tr><th colspan="5">Category averages</th></tr>'+Object.entries(S.cats).map(([k,v])=>`<tr><td>${k}</td><td colspan="2" class="muted">weight ${CATW[k]}</td><td class="${cls(v)}">${sig(v)}</td><td>${sg(v)}</td></tr>`).join('');
  const a=I.atr[i],c=I.c[i],sw=I.h.slice(-50),sl=I.l.slice(-50),f=x=>x.toPrecision(6);
  R.lv=`<table><tr><td>Last close</td><td>${f(c)}</td></tr><tr><td>ATR 14</td><td>${f(a)} (${(a/c*100).toFixed(2)}% of price)</td></tr><tr><td>ATR-based range (±1.5 ATR)</td><td>${f(c-1.5*a)} to ${f(c+1.5*a)}</td></tr><tr><td>Swing resistance (50-bar high)</td><td>${f(Math.max(...sw))}</td></tr><tr><td>Swing support (50-bar low)</td><td>${f(Math.min(...sl))}</td></tr><tr><td>ADX (trend strength)</td><td>${I.adx.adx[i]?.toFixed(1)} ${I.adx.adx[i]>25?'(trending)':'(weak trend / ranging)'}</td></tr></table>`;
@@ -169,12 +210,20 @@ function backtest(I){const n=I.c.length;let pos=null,eq=1,tr=[];
  const t=`Rule: go long when composite score ≥ +0.20, exit when ≤ 0. ${tr.length} trades over ${n-st0} bars: win rate ${tr.length?(w/tr.length*100).toFixed(0):'–'}%, strategy return ${((eq-1)*100).toFixed(1)}% vs buy &amp; hold ${(bh*100).toFixed(1)}%. Ignores fees, slippage, and shorting; past results don’t predict future ones.`;
  return{html:`<p>${t}</p>`,txt:t.replace(/&amp;/g,'&')}}
 
-function drawChart(I){const el=$('#chart');el.innerHTML='';const cs=getComputedStyle(document.documentElement),g=k=>cs.getPropertyValue(k).trim();
- chart=LightweightCharts.createChart(el,{height:340,autoSize:true,layout:{background:{color:'transparent'},textColor:g('--mu')},grid:{vertLines:{color:g('--bd')},horzLines:{color:g('--bd')}},timeScale:{timeVisible:true}});
- const s=chart.addCandlestickSeries({upColor:g('--up'),downColor:g('--dn'),borderVisible:false,wickUpColor:g('--up'),wickDownColor:g('--dn')});
- const seen=new Set(),C=I.C.filter(x=>!seen.has(x.t)&&seen.add(x.t));s.setData(C.map(x=>({time:x.t,open:x.o,high:x.h,low:x.l,close:x.c})));
- const line=(a,col,dash)=>{const ls=chart.addLineSeries({color:col,lineWidth:1,lineStyle:dash?2:0,priceLineVisible:false,lastValueVisible:false});const sn=new Set();ls.setData(I.C.map((x,i)=>({time:x.t,value:a[i]})).filter(p=>ok(p.value)&&!sn.has(p.time)&&sn.add(p.time)))};
- line(I.ema20,'#f59e0b');line(I.ema50,'#8b5cf6');line(I.bb.u,g('--nt'),1);line(I.bb.l,g('--nt'),1);chart.timeScale().fitContent()}
+function drawChart(I){const cs=getComputedStyle(document.documentElement),g=k=>cs.getPropertyValue(k).trim(),
+ mk=(id,vis)=>{const el=$(id);el.innerHTML='';const m=id=='#chart';return LightweightCharts.createChart(el,{autoSize:true,handleScroll:m,handleScale:m,layout:{background:{color:'transparent'},textColor:g('--mu')},grid:{vertLines:{color:g('--bd')},horzLines:{color:g('--bd')}},rightPriceScale:{minimumWidth:70},timeScale:{timeVisible:true,visible:vis}})},
+ sn=new Set(),keep=I.C.map((x,i)=>i).filter(i=>!sn.has(I.C[i].t)&&sn.add(I.C[i].t)),
+ ser=(ch,a,col,o={})=>{const s=ch.addLineSeries({color:col,lineWidth:1,priceLineVisible:false,lastValueVisible:false,...o});s.setData(keep.map(i=>ok(a[i])?{time:I.C[i].t,value:a[i]}:{time:I.C[i].t}));return s},
+ lv=(s,vals)=>vals.forEach(v=>s.createPriceLine({price:v,color:g('--nt'),lineWidth:1,lineStyle:2,axisLabelVisible:false}));
+ const main=mk('#chart',true),cd=main.addCandlestickSeries({upColor:g('--up'),downColor:g('--dn'),borderVisible:false,wickUpColor:g('--up'),wickDownColor:g('--dn')});
+ cd.setData(keep.map(i=>{const x=I.C[i];return{time:x.t,open:x.o,high:x.h,low:x.l,close:x.c}}));
+ ser(main,I.ema20,'#f59e0b');ser(main,I.ema50,'#8b5cf6');ser(main,I.bb.u,g('--nt'),{lineStyle:2});ser(main,I.bb.l,g('--nt'),{lineStyle:2});
+ const r=mk('#p-rsi',false);lv(ser(r,I.rsi,g('--ac')),[30,70]);
+ const m=mk('#p-macd',false),h=m.addHistogramSeries({priceLineVisible:false,lastValueVisible:false});
+ h.setData(keep.map(i=>ok(I.macd.hist[i])?{time:I.C[i].t,value:I.macd.hist[i],color:I.macd.hist[i]>=0?g('--up'):g('--dn')}:{time:I.C[i].t}));ser(m,I.macd.line,g('--ac'));ser(m,I.macd.sig,'#f59e0b');
+ const q=mk('#p-srsi',true);lv(ser(q,I.srsi.k,g('--ac')),[20,80]);ser(q,I.srsi.d,'#f59e0b');
+ const subs=[r,m,q],sync=rg=>{if(rg)try{subs.forEach(c=>c.timeScale().setVisibleLogicalRange(rg))}catch(e){}};
+ main.timeScale().subscribeVisibleLogicalRangeChange(sync);main.timeScale().fitContent();sync(main.timeScale().getVisibleLogicalRange());chart=main}
 
 /* ---------- report export ---------- */
 function mdReport(){const{res,sym,overall}=R,{S}=res[sel];
@@ -183,14 +232,22 @@ $('#md').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjec
 $('#pr').onclick=()=>window.print();
 
 /* ---------- UI wiring ---------- */
-function presets(){const m=$('#mkt').value;$('#presets').innerHTML=PRE[m].map(x=>`<option>${x}</option>`).join('');$('#keyw').classList.toggle('hide',m!='td');
+function presets(){const m=$('#mkt').value;$('#presets').innerHTML=PRE[m].map(x=>`<option>${x}</option>`).join('');$('#keyw').classList.toggle('hide',m!='td');if(m=='bin')loadSyms();
  $('#hint').textContent=m=='bin'?'Uses Binance public market data (no key). If blocked in your region, a VPN or another exchange adapter is needed.':'Free Twelve Data keys are rate limited (about 8 requests/min), so select fewer timeframes if you hit limits. The key stays in your browser only.'}
 function wl(){const l=st.get('wl',[]);$('#wl').innerHTML=l.map((x,i)=>`<span class="chip" data-i="${i}">${x.sym} <span class="muted">${x.mkt=='bin'?'crypto':'td'}</span> <b data-x="${i}">×</b></span>`).join('');
  document.querySelectorAll('.chip').forEach(e=>e.onclick=ev=>{const i=+e.dataset.i;if(ev.target.dataset.x!=null){l.splice(i,1);st.set('wl',l);wl()}else{$('#mkt').value=l[i].mkt;presets();$('#sym').value=l[i].sym;run()}})}
 $('#tfs').innerHTML=Object.keys(TFS).map(t=>`<label class="chk"><input type="checkbox" value="${t}" ${['15m','1h','4h','1D','1W'].includes(t)?'checked':''}>${t}</label>`).join('');
 $('#mkt').onchange=()=>{presets();$('#sym').value=PRE[$('#mkt').value][0]};
-$('#go').onclick=run;$('#sym').onkeydown=e=>e.key=='Enter'&&run();
+$('#go').onclick=()=>run();$('#sym').onkeydown=e=>e.key=='Enter'&&run();
 $('#save').onclick=()=>{const l=st.get('wl',[]),m=$('#mkt').value,s=$('#sym').value.trim();if(s&&!l.some(x=>x.sym==s&&x.mkt==m)){l.push({sym:s,mkt:m});st.set('wl',l);wl()}};
+async function loadSyms(){if(!window._b){try{const d=await getJ('https://data-api.binance.vision/api/v3/ticker/price');window._b=d.map(x=>x.symbol).filter(x=>x.endsWith('USDT')&&!/(UP|DOWN)USDT$/.test(x)).sort()}catch(e){window._b=[]}}
+ if($('#mkt').value=='bin')$('#presets').innerHTML=[...new Set([...PRE.bin,...window._b])].map(x=>`<option>${x}</option>`).join('')}
+let sd,ar;$('#sym').oninput=()=>{if($('#mkt').value!='td')return;clearTimeout(sd);sd=setTimeout(async()=>{const q=$('#sym').value.trim();if(q.length<2)return;try{const d=await getJ('https://api.twelvedata.com/symbol_search?outputsize=10&symbol='+encodeURIComponent(q));$('#presets').innerHTML=(d.data||[]).map(x=>`<option value="${x.symbol}" label="${x.instrument_name} · ${x.exchange}">`).join('')}catch(e){}},350)};
+$('#ar').onchange=()=>{clearInterval(ar);const n=+$('#ar').value;if(n)ar=setInterval(()=>R&&run(true),n*1000)};
+document.querySelectorAll('#out .card>h2').forEach(h=>h.onclick=()=>h.parentElement.classList.toggle('shut'));
+function setTheme(t){document.documentElement.dataset.theme=t;$('#theme').textContent=t=='dark'?'☀ Light':'🌙 Dark';st.set('theme',t);if(R)drawChart(R.res[sel].I)}
+$('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');
+setTheme(st.get('theme',matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
 $('#key').value=st.get('tdkey','');presets();wl();
 </script>
 </body>
