@@ -36,6 +36,15 @@ summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--mu)}
 .chip.sy.on,.chip.gp.on{background:var(--k);color:#fff;border-color:var(--k)}.chip.gp{border-style:dashed}.chip small{color:var(--mu);font-size:11px}.chip.sy.on small{color:#ffffffcc}
 #picker button.p{background:var(--k);border-color:var(--k)}.big-btn{padding:10px 26px;font-weight:600;font-size:15px}
 .more summary{margin-top:12px}
+.sg{position:absolute;top:100%;left:0;right:0;z-index:30;background:var(--card);border:1px solid var(--bd);border-radius:8px;margin-top:4px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-height:320px;overflow:auto;color:var(--tx)}
+.sg div{padding:7px 10px;cursor:pointer;display:flex;gap:8px;align-items:center;font-size:14px}
+.sg div.a,.sg div:hover{background:color-mix(in srgb,var(--ac) 14%,transparent)}
+.sg i{width:8px;height:8px;border-radius:50%;background:var(--k);flex:none}.sg small{color:var(--mu);font-size:12px}.sg .r{margin-left:auto;font-size:11px;white-space:nowrap}
+#tfc{position:sticky;top:calc(var(--sh,52px) + 16px);z-index:4;transition:padding .15s,box-shadow .15s}
+#tfc.stuck{padding:6px 10px;box-shadow:0 6px 16px rgba(0,0,0,.22)}#tfc.stuck>h2{display:none}
+#tfc.stuck .grid{display:flex;gap:6px;overflow-x:auto}
+#tfc.stuck .tf{display:flex;gap:7px;align-items:baseline;padding:3px 12px;white-space:nowrap;flex:0 0 auto;font-size:13px}
+#tfc.stuck .tf .bar{display:none}#tfc.stuck .tf:hover{transform:none}
 @media(max-width:600px){.nav{order:3}}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:14px}
 .stat{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px}.stat .big{font-size:18px;line-height:1.3}
@@ -85,7 +94,7 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);white-sp
  <div class="step"><b>1</b>Choose a market</div>
  <div class="tiles" id="tiles"></div>
  <div class="step"><b>2</b>Pick a symbol <span class="muted">(search by ticker or name, browse the chips, or type your own)</span></div>
- <div class="row"><label style="flex:1;min-width:200px">Search or enter symbol<input id="sym" list="presets" value="BTCUSDT" autocomplete="off" placeholder="Search: NVDA, nvidia, bitcoin, peso…"></label><label id="keyw" class="hide">Twelve Data API key<input id="key" type="password" placeholder="paste free key" size="18"></label></div>
+ <div class="row"><label style="flex:1;min-width:200px;position:relative">Search or enter symbol<input id="sym" value="BTCUSDT" autocomplete="off" placeholder="Search: NVDA, nvidia, bitcoin, peso…"><div id="sg" class="sg hide"></div></label><label id="keyw" class="hide">Twelve Data API key<input id="key" type="password" placeholder="paste free key" size="18"></label></div>
  <div class="chips" id="gpills"></div>
  <div id="bl"></div>
  <div class="chips" id="rc"></div><div class="chips" id="wl"></div>
@@ -104,7 +113,8 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);white-sp
 <div id="out" class="hide">
  <div class="card sticky" id="sticky"></div>
  <div class="card"><h2>Overall bias</h2><div id="overall"></div></div>
- <div class="card"><h2>Timeframes <span class="muted">(click one for detail)</span></h2><div class="grid" id="tfgrid"></div></div>
+ <div id="tfz"></div>
+ <div class="card" id="tfc"><h2>Timeframes <span class="muted">(click one for detail)</span></h2><div class="grid" id="tfgrid"></div></div>
  <div id="stats" class="stats"></div>
  <div class="card"><h2>Why this bias</h2><div id="why"></div></div>
  <div class="card"><h2>Indicator heatmap <span class="muted">(rows: indicators, columns: timeframes)</span></h2><div class="scroll"><table id="heat"></table></div></div>
@@ -223,7 +233,7 @@ function render(){$('#out').classList.remove('hide');
  $('#overall').innerHTML=`<div style="text-align:center">${gauge(overall)}</div><div class="big ${cls(overall)}">${lbl(overall)} <span class="muted">${sg(overall)}</span></div><p>${R.summary}</p><p class="muted">Confluence: ${agree}/${n} timeframes. Higher timeframes carry more weight.</p>`;
  $('#tfgrid').innerHTML=tfl.map(t=>{const s=res[t].S.total;return`<div class="tf ${t==sel?'on':''}" data-t="${t}"><b>${t}</b><div class="${cls(s)}">${lbl(s)}</div><div class="muted">${sg(s)}</div>${bar(s)}</div>`}).join('');
  document.querySelectorAll('.tf').forEach(e=>e.onclick=()=>{sel=e.dataset.t;render()});
- $('#sticky').innerHTML=`<b>${sym}</b><span class="${cls(overall)}"><b>${lbl(overall)}</b> ${sg(overall)}</span><span class="muted">Updated ${new Date().toLocaleTimeString()}</span><nav class="nav">${NAV.map(([a,b])=>`<a data-j="${b}">${a}</a>`).join('')}</nav>`;heat();detail()}
+ $('#sticky').innerHTML=`<b>${sym}</b><span class="${cls(overall)}"><b>${lbl(overall)}</b> ${sg(overall)}</span><span class="muted">Updated ${new Date().toLocaleTimeString()}</span><nav class="nav">${NAV.map(([a,b])=>`<a data-j="${b}">${a}</a>`).join('')}</nav>`;heat();detail();requestAnimationFrame(stick)}
 
 function detail(){const{I,S}=R.res[sel],C=I.C,i=C.length-1;
  $('#dtitle').textContent=`${R.sym} · ${sel} chart (candles, EMA 20/50, Bollinger)`;
@@ -270,7 +280,7 @@ function wl(){const l=st.get('wl',[]);$('#wl').innerHTML=l.map((x,i)=>`<span cla
  document.querySelectorAll('#wl .chip').forEach(e=>e.onclick=ev=>{const i=+e.dataset.i;if(ev.target.dataset.x!=null){l.splice(i,1);st.set('wl',l);wl()}else{$('#mkt').value=l[i].mkt;presets();$('#sym').value=l[i].sym;bt0=clsOf(l[i].sym,l[i].mkt);gf='all';qf='';browse();run()}})}
 $('#tfs').innerHTML=Object.keys(TFS).map(t=>`<label class="chk"><input type="checkbox" value="${t}" ${['15m','1h','4h','1D','1W'].includes(t)?'checked':''}>${t}</label>`).join('');
 $('#mkt').onchange=()=>{presets();$('#sym').value=PRE[$('#mkt').value][0]};
-$('#go').onclick=()=>run();$('#sym').onkeydown=e=>e.key=='Enter'&&run();
+$('#go').onclick=()=>run();
 $('#save').onclick=()=>{const l=st.get('wl',[]),m=$('#mkt').value,s=$('#sym').value.trim();if(s&&!l.some(x=>x.sym==s&&x.mkt==m)){l.push({sym:s,mkt:m});st.set('wl',l);wl()}};
 const NAV=[['Summary','overall'],['Timeframes','tfgrid'],['Why','why'],['Heatmap','heat'],['Chart','chart'],['Indicators','ind'],['Levels','lv'],['Backtest','bt']];
 $('#sticky').onclick=e=>{const j=e.target.dataset.j;if(j){const c=$('#'+j).closest('.card');c.classList.remove('shut');c.scrollIntoView({behavior:'smooth'})}};
@@ -328,7 +338,7 @@ PRE.bin=flat('Crypto');PRE.td=[...flat('Stocks'),...flat('Forex')];
 CAT.ETFs={mkt:'td',groups:{'ETFs & indices':CAT.Stocks.groups['ETFs & indices']}};delete CAT.Stocks.groups['ETFs & indices'];
 CAT.Metals={mkt:'td',groups:{'Metals & commodities':CAT.Forex.groups['Metals & commodities']}};delete CAT.Forex.groups['Metals & commodities'];
 PRE.td=['Stocks','ETFs','Forex','Metals'].flatMap(flat);
-const CLS={Crypto:{ico:'₿',col:'#f59e0b',d:'Digital assets via Binance'},Stocks:{ico:'📈',col:'#3b82f6',d:'US shares'},ETFs:{ico:'🧺',col:'#14b8a6',d:'Funds &amp; indices'},Forex:{ico:'💱',col:'#22c55e',d:'Currency pairs'},Metals:{ico:'🥇',col:'#eab308',d:'Gold, silver, oil'}};
+const CLS={All:{ico:'🌐',col:'#8b5cf6',d:'Everything in one place'},Crypto:{ico:'₿',col:'#f59e0b',d:'Digital assets via Binance'},Stocks:{ico:'📈',col:'#3b82f6',d:'US shares'},ETFs:{ico:'🧺',col:'#14b8a6',d:'Funds &amp; indices'},Forex:{ico:'💱',col:'#22c55e',d:'Currency pairs'},Metals:{ico:'🥇',col:'#eab308',d:'Gold, silver, oil'}};
 const NM=Object.fromEntries("BTC=Bitcoin|ETH=Ethereum|BNB=BNB|SOL=Solana|XRP=XRP Ripple|ADA=Cardano|DOGE=Dogecoin|TRX=TRON|AVAX=Avalanche|LINK=Chainlink|DOT=Polkadot|TON=Toncoin|LTC=Litecoin|BCH=Bitcoin Cash|XLM=Stellar|ATOM=Cosmos|ETC=Ethereum Classic|HBAR=Hedera|NEAR=NEAR Protocol|APT=Aptos|SUI=Sui|SEI=Sei|ALGO=Algorand|ICP=Internet Computer|FIL=Filecoin|VET=VeChain|EGLD=MultiversX|FLOW=Flow|KAVA=Kava|XTZ=Tezos|EOS=EOS|NEO=Neo|ZIL=Zilliqa|KAS=Kaspa|TIA=Celestia|INJ=Injective|ARB=Arbitrum|OP=Optimism|POL=Polygon|STRK=Starknet|IMX=Immutable|MANTA=Manta Network|METIS=Metis|ZK=ZKsync|UNI=Uniswap|AAVE=Aave|MKR=Maker|CRV=Curve|SNX=Synthetix|LDO=Lido DAO|COMP=Compound|SUSHI=SushiSwap|1INCH=1inch|DYDX=dYdX|PENDLE=Pendle|RUNE=THORChain|GMX=GMX|CAKE=PancakeSwap|JUP=Jupiter|ENA=Ethena|ONDO=Ondo|FET=Fetch.ai|RENDER=Render|TAO=Bittensor|WLD=Worldcoin|GRT=The Graph|AR=Arweave|OCEAN=Ocean Protocol|AKT=Akash|ARKM=Arkham|IO=io.net|PYTH=Pyth Network|API3=API3|BAND=Band Protocol|QNT=Quant|THETA=Theta|ANKR=Ankr|SHIB=Shiba Inu|PEPE=Pepe|WIF=dogwifhat|BONK=Bonk|FLOKI=Floki|TRUMP=Official Trump|PENGU=Pudgy Penguins|SAND=The Sandbox|MANA=Decentraland|AXS=Axie Infinity|GALA=Gala|ENJ=Enjin|APE=ApeCoin|CHZ=Chiliz|PIXEL=Pixels|BEAM=Beam|AAPL=Apple|MSFT=Microsoft|NVDA=NVIDIA|GOOGL=Alphabet Google|AMZN=Amazon|META=Meta Facebook|TSLA=Tesla|AVGO=Broadcom|ORCL=Oracle|ADBE=Adobe|CRM=Salesforce|NFLX=Netflix|AMD=AMD|INTC=Intel|CSCO=Cisco|QCOM=Qualcomm|TXN=Texas Instruments|IBM=IBM|NOW=ServiceNow|INTU=Intuit|AMAT=Applied Materials|MU=Micron|LRCX=Lam Research|KLAC=KLA|PANW=Palo Alto Networks|SNPS=Synopsys|CDNS=Cadence|SNOW=Snowflake|PLTR=Palantir|DDOG=Datadog|NET=Cloudflare|CRWD=CrowdStrike|ZS=Zscaler|MDB=MongoDB|SHOP=Shopify|UBER=Uber|ABNB=Airbnb|WDAY=Workday|TEAM=Atlassian|HUBS=HubSpot|TWLO=Twilio|DOCU=DocuSign|OKTA=Okta|U=Unity|RBLX=Roblox|TSM=TSMC|ASML=ASML|ARM=Arm Holdings|MRVL=Marvell|ON=onsemi|NXPI=NXP|ADI=Analog Devices|SMCI=Super Micro|DELL=Dell|HPQ=HP|WDC=Western Digital|STX=Seagate|ANET=Arista|JPM=JPMorgan|BAC=Bank of America|WFC=Wells Fargo|C=Citigroup|GS=Goldman Sachs|MS=Morgan Stanley|BLK=BlackRock|SCHW=Schwab|AXP=American Express|V=Visa|MA=Mastercard|PYPL=PayPal|COF=Capital One|USB=U.S. Bancorp|PNC=PNC|BRK.B=Berkshire Hathaway|SPGI=S&P Global|MCO=Moody's|COIN=Coinbase|HOOD=Robinhood|SOFI=SoFi|UNH=UnitedHealth|JNJ=Johnson & Johnson|LLY=Eli Lilly|PFE=Pfizer|MRK=Merck|ABBV=AbbVie|TMO=Thermo Fisher|ABT=Abbott|DHR=Danaher|BMY=Bristol Myers|AMGN=Amgen|GILD=Gilead|CVS=CVS Health|ISRG=Intuitive Surgical|VRTX=Vertex|REGN=Regeneron|MRNA=Moderna|WMT=Walmart|COST=Costco|HD=Home Depot|LOW=Lowe's|TGT=Target|NKE=Nike|SBUX=Starbucks|MCD=McDonald's|KO=Coca-Cola|PEP=PepsiCo|PG=Procter & Gamble|DIS=Disney|CMG=Chipotle|LULU=Lululemon|TJX=TJX|BKNG=Booking|MAR=Marriott|F=Ford|GM=General Motors|XOM=Exxon Mobil|CVX=Chevron|COP=ConocoPhillips|SLB=Schlumberger|OXY=Occidental|EOG=EOG Resources|BA=Boeing|CAT=Caterpillar|DE=Deere|GE=GE Aerospace|HON=Honeywell|LMT=Lockheed Martin|RTX=RTX Raytheon|UPS=UPS|FDX=FedEx|UNP=Union Pacific|MMM=3M|T=AT&T|VZ=Verizon|TMUS=T-Mobile|CMCSA=Comcast|WBD=Warner Bros. Discovery|SPOT=Spotify|SPY=S&P 500 ETF|QQQ=Nasdaq-100 ETF|DIA=Dow Jones ETF|IWM=Russell 2000 ETF|VTI=Total US Market|VOO=Vanguard S&P 500|VGT=Vanguard Tech|XLF=Financials Sector|XLE=Energy Sector|XLK=Technology Sector|XLV=Health Care Sector|ARKK=ARK Innovation|GLD=Gold ETF|SLV=Silver ETF|TLT=20+ Yr Treasury|HYG=High Yield Bonds|EEM=Emerging Markets|EFA=Developed ex-US|VXX=Volatility ETN|SOXX=Semiconductors ETF|SMH=Semiconductor ETF|XAU/USD=Gold|XAG/USD=Silver|WTI/USD=Crude Oil WTI".split("|").map(x=>x.split("=")));
 const CUR={EUR:'Euro',USD:'US Dollar',GBP:'British Pound',JPY:'Japanese Yen',CHF:'Swiss Franc',AUD:'Australian Dollar',CAD:'Canadian Dollar',NZD:'New Zealand Dollar',SGD:'Singapore Dollar',HKD:'Hong Kong Dollar',MXN:'Mexican Peso',ZAR:'South African Rand',TRY:'Turkish Lira',PHP:'Philippine Peso',CNY:'Chinese Yuan',INR:'Indian Rupee',SEK:'Swedish Krona',NOK:'Norwegian Krone'};
 const nameOf=x=>{const b=x.replace(/USDT$/,'');if(NM[x])return NM[x];if(b!=x&&NM[b])return NM[b];const m=x.match(/^([A-Z]{3})\/([A-Z]{3})$/);return m&&CUR[m[1]]&&CUR[m[2]]?CUR[m[1]]+' / '+CUR[m[2]]:''};
@@ -340,33 +350,60 @@ function search(raw){const q=raw.trim().toLowerCase();if(!q)return[];const out=[
  return out.sort((a,b)=>a.sc-b.sc||a.d.length-b.d.length).slice(0,80)}
 function resolveSym(){const raw=$('#sym').value.trim();if(!raw)return;const up=raw.toUpperCase(),live=window._b||[],
  k=Object.keys(CAT).find(c=>flat(c).includes(up))||(live.includes(up)?'Crypto':null);
- if(k){$('#sym').value=up;if($('#mkt').value!=CAT[k].mkt){$('#mkt').value=CAT[k].mkt;presets()}bt0=k;browse();return}
- const r=search(raw)[0];if(r&&r.sc<=2){$('#sym').value=r.x;qf='';if($('#mkt').value!=CAT[r.k].mkt){$('#mkt').value=CAT[r.k].mkt;presets()}bt0=r.k;browse()}}
+ if(k){$('#sym').value=up;if($('#mkt').value!=CAT[k].mkt){$('#mkt').value=CAT[k].mkt;presets()}if(bt0!='All')bt0=k;browse();return}
+ const r=search(raw)[0];if(r&&r.sc<=2){$('#sym').value=r.x;qf='';if($('#mkt').value!=CAT[r.k].mkt){$('#mkt').value=CAT[r.k].mkt;presets()}if(bt0!='All')bt0=r.k;browse()}}
 let bt0='Crypto',gf='all',qf='';
 const clsOf=(x,m)=>Object.keys(CAT).find(k=>CAT[k].mkt==m&&flat(k).includes(x))||(m=='bin'?'Crypto':'Stocks');
 function chipH(x,k,n,cur){return`<span class="chip sy ${x==cur?'on':''}" style="--k:${CLS[k].col}" data-s="${x}" data-m="${CAT[k].mkt}"><b>${disp(x,k)}</b>${n?` <small>· ${n}</small>`:''}</span>`}
-function browse(){const cur=$('#sym').value.trim().toUpperCase(),q=qf.trim(),live=window._b||[];
+function browse(){const cur=$('#sym').value.trim().toUpperCase(),q=qf.trim(),live=window._b||[],all=bt0=='All';
  $('#picker').style.setProperty('--k',CLS[bt0].col);
- $('#tiles').innerHTML=Object.keys(CLS).map(k=>`<div class="tile ${k==bt0?'on':''}" data-k="${k}" style="--k:${CLS[k].col}"><span class="ti">${CLS[k].ico}</span><b>${k}</b><small>${CLS[k].d}</small><small>${k=='Crypto'&&live.length?live.length:flat(k).length} symbols</small></div>`).join('');
+ const cnt=k=>k=='All'?Object.keys(CAT).reduce((n,c)=>n+flat(c).length,0):k=='Crypto'&&live.length?live.length:flat(k).length;
+ $('#tiles').innerHTML=Object.keys(CLS).map(k=>`<div class="tile ${k==bt0?'on':''}" data-k="${k}" style="--k:${CLS[k].col}"><span class="ti">${CLS[k].ico}</span><b>${k}</b><small>${CLS[k].d}</small><small>${cnt(k)} symbols</small></div>`).join('');
  if(q){const r=search(q),ts=window._ts&&window._ts.q==q?window._ts.items.filter(o=>!r.some(y=>y.x==o.x)):[];$('#gpills').innerHTML='';
   $('#bl').innerHTML=(r.length?`<div class="lab">Search results · ${r.length}${r.length==80?'+':''}</div><div class="chips">${r.map(o=>chipH(o.x,o.k,o.n,cur)).join('')}</div>`:'')+(ts.length?`<div class="lab">More from Twelve Data</div><div class="chips">${ts.map(o=>chipH(o.x,'Stocks',o.n,cur)).join('')}</div>`:'')||'<p class="muted">No match. You can still type an exact symbol and press Analyze.</p>'}
- else{let g=Object.entries(CAT[bt0].groups);
-  if(bt0=='Crypto'&&live.length){g=g.map(([n,a])=>[n,a.filter(x=>live.includes(x))]);g.push(['All pairs',live])}
-  $('#gpills').innerHTML=['all',...g.map(x=>x[0])].map(n=>`<span class="chip gp ${n==gf?'on':''}" data-g="${n}">${n=='all'?'All groups':n}</span>`).join('');
-  $('#bl').innerHTML=g.filter(([n])=>gf=='all'?n!='All pairs':n==gf).map(([n,a])=>{const m=a.slice(0,120);return m.length?`<div class="lab">${n} · ${a.length}</div><div class="chips">${m.map(x=>chipH(x,bt0,nameOf(x),cur)).join('')}</div>`:''}).join('')}
+ else{const g=[];
+  (all?Object.keys(CAT):[bt0]).forEach(k=>Object.entries(CAT[k].groups).forEach(([n,a])=>{g.push([all?`${k} · ${n}`:n,k=='Crypto'&&live.length&&!all?a.filter(x=>live.includes(x)):a,k])}));
+  if(bt0=='Crypto'&&live.length)g.push(['All pairs',live,'Crypto']);
+  $('#gpills').innerHTML=['all',...(all?Object.keys(CAT):g.map(x=>x[0]))].map(n=>`<span class="chip gp ${n==gf?'on':''}" data-g="${n}">${n=='all'?'All groups':n}</span>`).join('');
+  $('#bl').innerHTML=g.filter(([n,a,k])=>gf=='all'?n!='All pairs':all?k==gf:n==gf).map(([n,a,k])=>{const m=a.slice(0,120);return m.length?`<div class="lab">${n} · ${a.length}</div><div class="chips">${m.map(x=>chipH(x,k,nameOf(x),cur)).join('')}</div>`:''}).join('')}
  $('#go').textContent=`Analyze ${$('#sym').value.trim()||'…'} ▶`}
 function recent(){const l=st.get('recent',[]);$('#rc').innerHTML=l.length?'<span class="lab" style="align-self:center;margin:0">Recent:</span>'+l.map(x=>`<span class="chip sy" style="--k:${CLS[clsOf(x.sym,x.mkt)].col}" data-s="${x.sym}" data-m="${x.mkt}">${x.sym}</span>`).join(''):''}
 function addRecent(){const m=$('#mkt').value,x=$('#sym').value.trim();st.set('recent',[{sym:x,mkt:m},...st.get('recent',[]).filter(r=>!(r.sym==x&&r.mkt==m))].slice(0,6));recent()}
-$('#sym').addEventListener('input',()=>{qf=$('#sym').value;browse()});
+$('#sym').addEventListener('input',()=>{qf=$('#sym').value;browse();suggest()});
 $('#picker').onclick=e=>{const t=e.target.closest('[data-k],[data-g],[data-s]');if(!t)return;const d=t.dataset;
- if(d.k){bt0=d.k;gf='all';qf='';$('#mkt').value=CAT[d.k].mkt;$('#sym').value=flat(d.k)[0];presets()}
+ if(d.k){bt0=d.k;gf='all';qf='';if(d.k!='All'){$('#mkt').value=CAT[d.k].mkt;$('#sym').value=flat(d.k)[0];presets()}}
  else if(d.g!=null)gf=d.g;
- else if(d.s){if(d.m){const ch=$('#mkt').value!=d.m;$('#mkt').value=d.m;bt0=clsOf(d.s,d.m);gf='all';if(ch)presets()}$('#sym').value=d.s;qf=''}
+ else if(d.s){if(d.m){const ch=$('#mkt').value!=d.m;$('#mkt').value=d.m;bt0=bt0=='All'?'All':clsOf(d.s,d.m);gf='all';if(ch)presets()}$('#sym').value=d.s;qf=''}
  browse()};
 browse();
+let sgItems=[],sgA=-1;
+function suggest(zero){const el=$('#sg'),q=zero?'':$('#sym').value.trim();
+ if(document.activeElement!=$('#sym')){el.classList.add('hide');return}
+ let it;
+ if(!q)it=st.get('recent',[]).map(r=>{const k=clsOf(r.sym,r.mkt);return{x:r.sym,k,d:disp(r.sym,k),n:nameOf(r.sym),rc:1}});
+ else{it=search(q).slice(0,8);const ts=window._ts&&window._ts.q==q?window._ts.items:[];ts.filter(o=>!it.some(y=>y.x==o.x)).slice(0,4).forEach(o=>it.push({x:o.x,k:'Stocks',d:o.x,n:o.n}))}
+ sgItems=it;sgA=-1;
+ el.innerHTML=it.map((o,i)=>`<div data-i="${i}" style="--k:${CLS[o.k].col}"><i></i><b>${o.d}</b><small>${o.n||''}</small><small class="r">${o.rc?'recent':o.k}</small></div>`).join('');
+ el.classList.toggle('hide',!it.length)}
+function pick(o){const m=CAT[o.k].mkt;if($('#mkt').value!=m){$('#mkt').value=m;presets()}if(bt0!='All')bt0=o.k;$('#sym').value=o.x;qf='';gf='all';$('#sg').classList.add('hide');browse()}
+const mark=()=>[...$('#sg').children].forEach((c,i)=>{c.classList.toggle('a',i==sgA);if(i==sgA)c.scrollIntoView({block:'nearest'})});
+$('#sym').addEventListener('focus',e=>{e.target.select();suggest(true)});
+$('#sym').addEventListener('blur',()=>$('#sg').classList.add('hide'));
+$('#sym').onkeydown=e=>{const n=sgItems.length,open=!$('#sg').classList.contains('hide');
+ if(e.key=='ArrowDown'&&open){e.preventDefault();sgA=(sgA+1)%n;mark()}
+ else if(e.key=='ArrowUp'&&open){e.preventDefault();sgA=(sgA-1+n)%n;mark()}
+ else if(e.key=='Escape')$('#sg').classList.add('hide');
+ else if(e.key=='Enter'){if(open&&sgA>=0)pick(sgItems[sgA]);$('#sg').classList.add('hide');run()}};
+$('#sg').onmousedown=e=>{e.preventDefault();const d=e.target.closest('[data-i]');if(d)pick(sgItems[+d.dataset.i])};
+/* frozen timeframe bar */
+function stick(){if($('#out').classList.contains('hide'))return;const sh=$('#sticky').offsetHeight;document.documentElement.style.setProperty('--sh',sh+'px');
+ const c=$('#tfc'),on=$('#tfz').getBoundingClientRect().top<sh+16;
+ if(on!=c.classList.contains('stuck')){if(!on){c.classList.remove('stuck');c.style.marginBottom=''}else{const h0=c.offsetHeight;c.classList.add('stuck');c.style.marginBottom=(14+h0-c.offsetHeight)+'px'}}}
+let tick=0;const sk=()=>{if(!tick)tick=requestAnimationFrame(()=>{tick=0;stick()})};
+addEventListener('scroll',sk,{passive:true});addEventListener('resize',sk);
 async function loadSyms(){if(!window._b){try{const d=await getJ('https://data-api.binance.vision/api/v3/ticker/price');window._b=d.map(x=>x.symbol).filter(x=>x.endsWith('USDT')&&!/(UP|DOWN)USDT$/.test(x)).sort()}catch(e){window._b=[]}}
  if($('#mkt').value=='bin')$('#presets').innerHTML=[...new Set([...PRE.bin,...window._b])].map(x=>`<option value="${x}" label="${nameOf(x)}">`).join('');browse()}
-let sd,ar;$('#sym').oninput=()=>{if($('#mkt').value!='td')return;clearTimeout(sd);sd=setTimeout(async()=>{const q=$('#sym').value.trim();if(q.length<2)return;try{const d=await getJ('https://api.twelvedata.com/symbol_search?outputsize=10&symbol='+encodeURIComponent(q));window._ts={q,items:(d.data||[]).slice(0,10).map(x=>({x:x.symbol,n:x.instrument_name+' · '+x.exchange}))};browse();$('#presets').innerHTML=(d.data||[]).map(x=>`<option value="${x.symbol}" label="${x.instrument_name} · ${x.exchange}">`).join('')}catch(e){}},350)};
+let sd,ar;$('#sym').oninput=()=>{if($('#mkt').value!='td')return;clearTimeout(sd);sd=setTimeout(async()=>{const q=$('#sym').value.trim();if(q.length<2)return;try{const d=await getJ('https://api.twelvedata.com/symbol_search?outputsize=10&symbol='+encodeURIComponent(q));window._ts={q,items:(d.data||[]).slice(0,10).map(x=>({x:x.symbol,n:x.instrument_name+' · '+x.exchange}))};browse();suggest();$('#presets').innerHTML=(d.data||[]).map(x=>`<option value="${x.symbol}" label="${x.instrument_name} · ${x.exchange}">`).join('')}catch(e){}},350)};
 $('#ar').onchange=()=>{clearInterval(ar);const n=+$('#ar').value;if(n)ar=setInterval(()=>R&&run(true),n*1000)};
 document.querySelectorAll('#out .card>h2').forEach(h=>h.onclick=()=>h.parentElement.classList.toggle('shut'));
 function setTheme(t){document.documentElement.dataset.theme=t;$('#theme').textContent=t=='dark'?'☀ Light':'🌙 Dark';st.set('theme',t);if(R)drawChart(R.res[sel].I)}
