@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Bias Analyzer</title>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1c2430;--mu:#6b7686;--bd:#e1e5ea;--ac:#2563eb;--up:#16a34a;--dn:#dc2626;--nt:#9aa4b2}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1218;--card:#171d26;--tx:#e6eaf0;--mu:#8b96a6;--bd:#2a3340;--ac:#4f8cff;--up:#34d27b;--dn:#ff5d5d;--nt:#6b7686}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mu);gap:3px}
+input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--bd);border-radius:7px;background:var(--card);color:var(--tx)}
+button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.chk{flex-direction:row;align-items:center;gap:4px;color:var(--tx)}.chk input{padding:0}
+.muted{color:var(--mu);font-size:12px}
+.up{color:var(--up)}.dn{color:var(--dn)}.nt{color:var(--nt)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.tf{border:1px solid var(--bd);border-radius:8px;padding:10px;cursor:pointer;text-align:center}
+.tf.on{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.big{font-size:22px;font-weight:700}
+.bar{height:6px;border-radius:3px;background:var(--bd);margin-top:6px;position:relative}
+.bar i{position:absolute;top:0;height:6px;border-radius:3px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mu);font-weight:500;font-size:12px}
+#chart{height:340px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{border:1px solid var(--bd);border-radius:999px;padding:2px 10px;cursor:pointer;font-size:12px}
+.hide{display:none}.err{color:var(--dn)}
+</style>
+</head>
+<body>
+<main>
+<h1>Market Bias Analyzer</h1>
+<p class="muted">Rule-based technical analysis across multiple timeframes. Educational only, not financial advice.</p>
+
+<div class="card">
+ <div class="row">
+  <label>Market<select id="mkt"><option value="bin">Crypto (Binance)</option><option value="td">Stocks / Forex (Twelve Data)</option></select></label>
+  <label>Symbol<input id="sym" list="presets" value="BTCUSDT" size="12"></label>
+  <label id="keyw" class="hide">Twelve Data API key<input id="key" type="password" placeholder="paste key" size="18"></label>
+  <button class="p" id="go">Analyze</button>
+  <button id="save">★ Save</button>
+ </div>
+ <datalist id="presets"></datalist>
+ <div class="row" style="margin-top:10px" id="tfs"></div>
+ <div class="chips" id="wl"></div>
+ <p class="muted" id="hint"></p>
+</div>
+
+<div id="out" class="hide">
+ <div class="card"><h2>Overall bias</h2><div id="overall"></div></div>
+ <div class="card"><h2>Timeframes <span class="muted">(click one for detail)</span></h2><div class="grid" id="tfgrid"></div></div>
+ <div class="card"><h2 id="dtitle">Chart</h2><div id="chart"></div></div>
+ <div class="card"><h2>Indicators</h2><div class="scroll"><table id="ind"></table></div></div>
+ <div class="card"><h2>Levels &amp; volatility</h2><div id="lv"></div></div>
+ <div class="card"><h2>Backtest of the composite signal <span class="muted">(selected timeframe)</span></h2><div id="bt"></div></div>
+ <div class="row"><button id="md">Download report (.md)</button><button id="pr">Print / save PDF</button></div>
+</div>
+<p id="msg" class="muted"></p>
+</main>
+
+<script>
+const $=s=>document.querySelector(s),ok=Number.isFinite;
+const TFS={'5m':{w:.5,b:'5m',t:'5min'},'15m':{w:.75,b:'15m',t:'15min'},'1h':{w:1,b:'1h',t:'1h'},'4h':{w:1.5,b:'4h',t:'4h'},'1D':{w:2,b:'1d',t:'1day'},'1W':{w:2.5,b:'1w',t:'1week'}};
+const CATW={trend:.4,momentum:.3,volatility:.1,volume:.2};
+const PRE={bin:['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT'],td:['AAPL','MSFT','NVDA','TSLA','EUR/USD','USD/JPY','XAU/USD']};
+let R=null,sel=null,chart=null;
+
+/* ---------- storage (safe) ---------- */
+const st={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- indicator math ---------- */
+const NA=n=>Array(n).fill(NaN);
+function sma(a,p){const o=NA(a.length);for(let i=p-1;i<a.length;i++){let s=0,g=1;for(let j=i-p+1;j<=i;j++){if(!ok(a[j])){g=0;break}s+=a[j]}if(g)o[i]=s/p}return o}
+function ema(a,p){const o=NA(a.length),k=2/(p+1),s=a.findIndex(ok);if(s<0||a.length<s+p)return o;let v=0;for(let i=s;i<s+p;i++)v+=a[i];v/=p;o[s+p-1]=v;for(let i=s+p;i<a.length;i++){v=a[i]*k+v*(1-k);o[i]=v}return o}
+function rsi(c,p=14){const o=NA(c.length);let g=0,l=0;for(let i=1;i<c.length;i++){const d=c[i]-c[i-1],G=Math.max(d,0),L=Math.max(-d,0);if(i<=p){g+=G;l+=L;if(i==p){g/=p;l/=p;o[i]=100-100/(1+g/(l||1e-9))}}else{g=(g*(p-1)+G)/p;l=(l*(p-1)+L)/p;o[i]=100-100/(1+g/(l||1e-9))}}return o}
+function rawStoch(x,hi,lo,p){const o=NA(x.length);for(let i=p-1;i<x.length;i++){let H=-1e99,L=1e99,g=1;for(let j=i-p+1;j<=i;j++){if(!ok(hi[j])||!ok(lo[j])){g=0;break}H=Math.max(H,hi[j]);L=Math.min(L,lo[j])}if(g&&ok(x[i]))o[i]=H==L?50:(x[i]-L)/(H-L)*100}return o}
+function stoch(h,l,c,p=14){const k=sma(rawStoch(c,h,l,p),3);return{k,d:sma(k,3)}}
+function srsi(c){const r=rsi(c),k=sma(rawStoch(r,r,r,14),3);return{k,d:sma(k,3)}}
+function macd(c){const a=ema(c,12),b=ema(c,26),line=a.map((v,i)=>v-b[i]),sig=ema(line,9);return{line,sig,hist:line.map((v,i)=>v-sig[i])}}
+function atr(h,l,c,p=14){const o=NA(c.length);let s=0;for(let i=1;i<c.length;i++){const tr=Math.max(h[i]-l[i],Math.abs(h[i]-c[i-1]),Math.abs(l[i]-c[i-1]));if(i<=p){s+=tr;if(i==p)o[i]=s/p}else o[i]=(o[i-1]*(p-1)+tr)/p}return o}
+function adx(h,l,c,p=14){const n=c.length,A=NA(n),P=NA(n),M=NA(n);let t=0,pp=0,mm=0,ds=0;for(let i=1;i<n;i++){const up=h[i]-h[i-1],dn=l[i-1]-l[i],pd=up>dn&&up>0?up:0,md=dn>up&&dn>0?dn:0,tr=Math.max(h[i]-l[i],Math.abs(h[i]-c[i-1]),Math.abs(l[i]-c[i-1]));if(i<=p){t+=tr;pp+=pd;mm+=md}else{t+=tr-t/p;pp+=pd-pp/p;mm+=md-mm/p}if(i>=p){P[i]=100*pp/t;M[i]=100*mm/t;const dx=100*Math.abs(P[i]-M[i])/((P[i]+M[i])||1);if(i<2*p)ds+=dx;if(i==2*p-1){A[i]=ds/p}else if(i>=2*p)A[i]=(A[i-1]*(p-1)+dx)/p}}return{adx:A,pdi:P,mdi:M}}
+function bb(c,p=20){const m=sma(c,p),u=NA(c.length),lo=NA(c.length),pb=NA(c.length);for(let i=p-1;i<c.length;i++){let s=0;for(let j=i-p+1;j<=i;j++)s+=(c[j]-m[i])**2;const sd=Math.sqrt(s/p);u[i]=m[i]+2*sd;lo[i]=m[i]-2*sd;pb[i]=(c[i]-lo[i])/((u[i]-lo[i])||1)}return{m,u,l:lo,pb}}
+function obv(c,v){const o=[0];for(let i=1;i<c.length;i++)o.push(o[i-1]+(c[i]>c[i-1]?v[i]:c[i]<c[i-1]?-v[i]:0));return o}
+function mfi(h,l,c,v,p=14){const n=c.length,o=NA(n),tp=c.map((x,i)=>(h[i]+l[i]+x)/3);for(let i=p;i<n;i++){let a=0,b=0;for(let j=i-p+1;j<=i;j++){const f=tp[j]*v[j];tp[j]>tp[j-1]?a+=f:b+=f}if(a+b>0)o[i]=100-100/(1+a/(b||1e-9))}return o}
+function cci(h,l,c,p=20){const tp=c.map((x,i)=>(h[i]+l[i]+x)/3),m=sma(tp,p),o=NA(c.length);for(let i=p-1;i<c.length;i++){let d=0;for(let j=i-p+1;j<=i;j++)d+=Math.abs(tp[j]-m[i]);d/=p;o[i]=d?(tp[i]-m[i])/(.015*d):0}return o}
+function wr(h,l,c,p=14){return rawStoch(c,h,l,p).map(v=>v-100)}
+function calc(C){const h=C.map(x=>x.h),l=C.map(x=>x.l),c=C.map(x=>x.c),v=C.map(x=>x.v),o=obv(c,v),hasV=v.some(x=>x>0);
+ return{C,h,l,c,ema20:ema(c,20),ema50:ema(c,50),ema200:ema(c,200),macd:macd(c),adx:adx(h,l,c),rsi:rsi(c),srsi:srsi(c),st:stoch(h,l,c),cci:cci(h,l,c),wr:wr(h,l,c),bb:bb(c),atr:atr(h,l,c),obv:hasV?o:NA(c.length),obvS:hasV?sma(o,20):NA(c.length),mfi:hasV?mfi(h,l,c,v):NA(c.length)}}
+
+/* ---------- scoring ---------- */
+const cl=x=>Math.max(-1,Math.min(1,x));
+function scoreAt(I,i){const rows=[],add=(cat,name,val,s,fmt=2)=>{if(ok(val)&&ok(s))rows.push({cat,name,val:val.toFixed(fmt),s:cl(s)})};
+ const c=I.c[i];
+ [['EMA 20',I.ema20],['EMA 50',I.ema50],['EMA 200',I.ema200]].forEach(([n,a])=>ok(a[i])&&add('trend',n+' (price vs)',a[i],c>a[i]?.8:-.8));
+ if(ok(I.macd.hist[i]))add('trend','MACD hist',I.macd.hist[i],(I.macd.hist[i]>0?.5:-.5)+(I.macd.hist[i]>I.macd.hist[i-1]?.4:-.4),4);
+ if(ok(I.adx.adx[i]))add('trend','ADX / DI',I.adx.adx[i],(I.adx.pdi[i]>I.adx.mdi[i]?1:-1)*Math.min(I.adx.adx[i]/40,1),1);
+ const r=I.rsi[i];add('momentum','RSI 14',r,r<30?1:r>70?-1:(r-50)/50*.6,1);
+ [['StochRSI',I.srsi],['Stochastic',I.st]].forEach(([n,s])=>{const k=s.k[i],d=s.d[i];add('momentum',n+' %K',k,k<20?.9:k>80?-.9:(k>d?.3:-.3),1)});
+ add('momentum','CCI 20',I.cci[i],I.cci[i]<-100?.8:I.cci[i]>100?-.8:I.cci[i]/250,1);
+ add('momentum','Williams %R',I.wr[i],I.wr[i]<-80?.8:I.wr[i]>-20?-.8:0,1);
+ const pb=I.bb.pb[i];add('volatility','Bollinger %B',pb,pb<0?.9:pb>1?-.9:(.5-pb)*.5);
+ add('volume','OBV vs SMA20',I.obv[i],I.obv[i]>I.obvS[i]?.5:-.5,0);
+ const m=I.mfi[i];add('volume','MFI 14',m,m<20?.8:m>80?-.8:0,1);
+ const cats={};let tw=0,ts=0;
+ for(const k in CATW){const a=rows.filter(x=>x.cat==k);if(a.length){cats[k]=a.reduce((s,x)=>s+x.s,0)/a.length;ts+=cats[k]*CATW[k];tw+=CATW[k]}}
+ return{rows,cats,total:tw?ts/tw:0}}
+const lbl=s=>s>.4?'Strong bullish':s>.15?'Bullish':s<-.4?'Strong bearish':s<-.15?'Bearish':'Neutral';
+const cls=s=>s>.15?'up':s<-.15?'dn':'nt';
+const sig=s=>s>.25?'Bullish':s<-.25?'Bearish':'Neutral';
+const sg=x=>(x>0?'+':'')+x.toFixed(2);
+
+/* ---------- data ---------- */
+async function getJ(u){const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+async function fetchC(mkt,sym,tf,key){
+ if(mkt=='bin'){const d=await getJ(`https://data-api.binance.vision/api/v3/klines?symbol=${encodeURIComponent(sym.toUpperCase())}&interval=${TFS[tf].b}&limit=1000`);
+  return d.map(k=>({t:k[0]/1000,o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}))}
+ const d=await getJ(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=${TFS[tf].t}&outputsize=500&apikey=${encodeURIComponent(key)}`);
+ if(d.status=='error'||!d.values)throw new Error(d.message||'No data');
+ return d.values.reverse().map(k=>({t:Date.parse(k.datetime.replace(' ','T')+'Z')/1000,o:+k.open,h:+k.high,l:+k.low,c:+k.close,v:+(k.volume||0)}))}
+
+/* ---------- analysis ---------- */
+async function run(){
+ const mkt=$('#mkt').value,sym=$('#sym').value.trim(),key=$('#key').value.trim(),tfs=[...document.querySelectorAll('#tfs input:checked')].map(x=>x.value);
+ if(!sym||!tfs.length)return;if(mkt=='td'&&!key){$('#msg').innerHTML='<span class="err">Enter a Twelve Data API key.</span>';return}
+ if(mkt=='td')st.set('tdkey',key);
+ $('#go').disabled=true;const res={};R=null;
+ try{for(const tf of tfs){$('#msg').textContent=`Loading ${tf}…`;
+   const C=await fetchC(mkt,sym,tf,key);if(C.length<60)throw new Error(`Not enough data for ${tf}`);
+   const I=calc(C);res[tf]={I,S:scoreAt(I,C.length-1)};if(mkt=='td')await new Promise(r=>setTimeout(r,900))}
+  let ws=0,w=0;for(const tf in res){ws+=res[tf].S.total*TFS[tf].w;w+=TFS[tf].w}
+  const overall=ws/w,agree=Object.values(res).filter(x=>Math.sign(x.S.total)==Math.sign(overall)&&Math.abs(x.S.total)>.05).length;
+  R={sym,mkt,res,overall,agree,n:tfs.length,time:new Date().toISOString()};sel=tfs.includes('1D')?'1D':tfs[tfs.length-1];
+  $('#msg').textContent='';render()}
+ catch(e){$('#msg').innerHTML='<span class="err">'+e.message+'</span> (check the symbol, key, or network/region restrictions)'}
+ $('#go').disabled=false}
+
+function bar(s){const w=Math.abs(s)*50;return`<div class="bar"><i style="left:${s>=0?50:50-w}%;width:${w}%;background:var(--${s>=0?'up':'dn'})"></i></div>`}
+function render(){$('#out').classList.remove('hide');
+ const{overall,agree,n,res,sym}=R,tfl=Object.keys(res);
+ const hi=tfl.filter(t=>['1D','1W'].includes(t)),lo=tfl.filter(t=>['5m','15m','1h'].includes(t));
+ const avg=a=>a.length?a.reduce((s,t)=>s+res[t].S.total,0)/a.length:null;
+ let note='';const H=avg(hi),L=avg(lo);
+ if(H!=null&&L!=null&&Math.sign(H)!=Math.sign(L)&&Math.abs(H)>.1&&Math.abs(L)>.1)note=` Higher timeframes lean ${lbl(H).toLowerCase()} while lower ones lean ${lbl(L).toLowerCase()}, so conditions are mixed: a possible pullback or early reversal.`;
+ R.summary=`${sym}: overall bias ${lbl(overall).toLowerCase()} (score ${sg(overall)}). ${agree} of ${n} timeframes agree with this direction.${note}`;
+ $('#overall').innerHTML=`<div class="big ${cls(overall)}">${lbl(overall)} <span class="muted">${sg(overall)}</span></div>${bar(overall)}<p>${R.summary}</p><p class="muted">Confluence: ${agree}/${n} timeframes. Higher timeframes carry more weight.</p>`;
+ $('#tfgrid').innerHTML=tfl.map(t=>{const s=res[t].S.total;return`<div class="tf ${t==sel?'on':''}" data-t="${t}"><b>${t}</b><div class="${cls(s)}">${lbl(s)}</div><div class="muted">${sg(s)}</div>${bar(s)}</div>`}).join('');
+ document.querySelectorAll('.tf').forEach(e=>e.onclick=()=>{sel=e.dataset.t;render()});
+ detail()}
+
+function detail(){const{I,S}=R.res[sel],C=I.C,i=C.length-1;
+ $('#dtitle').textContent=`${R.sym} · ${sel} chart (candles, EMA 20/50, Bollinger)`;
+ $('#ind').innerHTML='<tr><th>Category</th><th>Indicator</th><th>Value</th><th>Signal</th><th>Score</th></tr>'+S.rows.map(r=>`<tr><td>${r.cat}</td><td>${r.name}</td><td>${r.val}</td><td class="${cls(r.s)}">${sig(r.s)}</td><td>${sg(r.s)}</td></tr>`).join('')+
+  '<tr><th colspan="5">Category averages</th></tr>'+Object.entries(S.cats).map(([k,v])=>`<tr><td>${k}</td><td colspan="2" class="muted">weight ${CATW[k]}</td><td class="${cls(v)}">${sig(v)}</td><td>${sg(v)}</td></tr>`).join('');
+ const a=I.atr[i],c=I.c[i],sw=I.h.slice(-50),sl=I.l.slice(-50),f=x=>x.toPrecision(6);
+ R.lv=`<table><tr><td>Last close</td><td>${f(c)}</td></tr><tr><td>ATR 14</td><td>${f(a)} (${(a/c*100).toFixed(2)}% of price)</td></tr><tr><td>ATR-based range (±1.5 ATR)</td><td>${f(c-1.5*a)} to ${f(c+1.5*a)}</td></tr><tr><td>Swing resistance (50-bar high)</td><td>${f(Math.max(...sw))}</td></tr><tr><td>Swing support (50-bar low)</td><td>${f(Math.min(...sl))}</td></tr><tr><td>ADX (trend strength)</td><td>${I.adx.adx[i]?.toFixed(1)} ${I.adx.adx[i]>25?'(trending)':'(weak trend / ranging)'}</td></tr></table>`;
+ $('#lv').innerHTML=R.lv;
+ R.bt=backtest(I);$('#bt').innerHTML=R.bt.html;
+ drawChart(I)}
+
+function backtest(I){const n=I.c.length;let pos=null,eq=1,tr=[];
+ for(let i=Math.min(200,n-60);i<n;i++){const s=scoreAt(I,i).total;
+  if(pos==null&&s>=.2)pos=I.c[i];else if(pos!=null&&(s<=0||i==n-1)){const r=I.c[i]/pos-1;tr.push(r);eq*=1+r;pos=null}}
+ const st0=Math.min(200,n-60),bh=I.c[n-1]/I.c[st0]-1,w=tr.filter(x=>x>0).length;
+ const t=`Rule: go long when composite score ≥ +0.20, exit when ≤ 0. ${tr.length} trades over ${n-st0} bars: win rate ${tr.length?(w/tr.length*100).toFixed(0):'–'}%, strategy return ${((eq-1)*100).toFixed(1)}% vs buy &amp; hold ${(bh*100).toFixed(1)}%. Ignores fees, slippage, and shorting; past results don’t predict future ones.`;
+ return{html:`<p>${t}</p>`,txt:t.replace(/&amp;/g,'&')}}
+
+function drawChart(I){const el=$('#chart');el.innerHTML='';const cs=getComputedStyle(document.documentElement),g=k=>cs.getPropertyValue(k).trim();
+ chart=LightweightCharts.createChart(el,{height:340,autoSize:true,layout:{background:{color:'transparent'},textColor:g('--mu')},grid:{vertLines:{color:g('--bd')},horzLines:{color:g('--bd')}},timeScale:{timeVisible:true}});
+ const s=chart.addCandlestickSeries({upColor:g('--up'),downColor:g('--dn'),borderVisible:false,wickUpColor:g('--up'),wickDownColor:g('--dn')});
+ const seen=new Set(),C=I.C.filter(x=>!seen.has(x.t)&&seen.add(x.t));s.setData(C.map(x=>({time:x.t,open:x.o,high:x.h,low:x.l,close:x.c})));
+ const line=(a,col,dash)=>{const ls=chart.addLineSeries({color:col,lineWidth:1,lineStyle:dash?2:0,priceLineVisible:false,lastValueVisible:false});const sn=new Set();ls.setData(I.C.map((x,i)=>({time:x.t,value:a[i]})).filter(p=>ok(p.value)&&!sn.has(p.time)&&sn.add(p.time)))};
+ line(I.ema20,'#f59e0b');line(I.ema50,'#8b5cf6');line(I.bb.u,g('--nt'),1);line(I.bb.l,g('--nt'),1);chart.timeScale().fitContent()}
+
+/* ---------- report export ---------- */
+function mdReport(){const{res,sym,overall}=R,{S}=res[sel];
+ return`# ${sym} technical report\nGenerated ${R.time}\n\n**Overall bias:** ${lbl(overall)} (${sg(overall)})\n\n${R.summary}\n\n## Timeframes\n| TF | Bias | Score |\n|---|---|---|\n${Object.keys(res).map(t=>`| ${t} | ${lbl(res[t].S.total)} | ${sg(res[t].S.total)} |`).join('\n')}\n\n## Indicators (${sel})\n| Indicator | Value | Signal |\n|---|---|---|\n${S.rows.map(r=>`| ${r.name} | ${r.val} | ${sig(r.s)} |`).join('\n')}\n\n## Backtest (${sel})\n${R.bt.txt}\n\n_Educational only, not financial advice._\n`}
+$('#md').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([mdReport()],{type:'text/markdown'}));a.download=`${R.sym.replace(/\W/g,'')}-report.md`;a.click()};
+$('#pr').onclick=()=>window.print();
+
+/* ---------- UI wiring ---------- */
+function presets(){const m=$('#mkt').value;$('#presets').innerHTML=PRE[m].map(x=>`<option>${x}</option>`).join('');$('#keyw').classList.toggle('hide',m!='td');
+ $('#hint').textContent=m=='bin'?'Uses Binance public market data (no key). If blocked in your region, a VPN or another exchange adapter is needed.':'Free Twelve Data keys are rate limited (about 8 requests/min), so select fewer timeframes if you hit limits. The key stays in your browser only.'}
+function wl(){const l=st.get('wl',[]);$('#wl').innerHTML=l.map((x,i)=>`<span class="chip" data-i="${i}">${x.sym} <span class="muted">${x.mkt=='bin'?'crypto':'td'}</span> <b data-x="${i}">×</b></span>`).join('');
+ document.querySelectorAll('.chip').forEach(e=>e.onclick=ev=>{const i=+e.dataset.i;if(ev.target.dataset.x!=null){l.splice(i,1);st.set('wl',l);wl()}else{$('#mkt').value=l[i].mkt;presets();$('#sym').value=l[i].sym;run()}})}
+$('#tfs').innerHTML=Object.keys(TFS).map(t=>`<label class="chk"><input type="checkbox" value="${t}" ${['15m','1h','4h','1D','1W'].includes(t)?'checked':''}>${t}</label>`).join('');
+$('#mkt').onchange=()=>{presets();$('#sym').value=PRE[$('#mkt').value][0]};
+$('#go').onclick=run;$('#sym').onkeydown=e=>e.key=='Enter'&&run();
+$('#save').onclick=()=>{const l=st.get('wl',[]),m=$('#mkt').value,s=$('#sym').value.trim();if(s&&!l.some(x=>x.sym==s&&x.mkt==m)){l.push({sym:s,mkt:m});st.set('wl',l);wl()}};
+$('#key').value=st.get('tdkey','');presets();wl();
+</script>
+</body>
+</html>
