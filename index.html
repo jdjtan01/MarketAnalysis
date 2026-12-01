@@ -23,6 +23,7 @@ summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--mu)}
 .sticky{position:sticky;top:8px;z-index:5;display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 14px}
 #out .card>h2{cursor:pointer;user-select:none}#out .card>h2::after{content:' ▾';color:var(--mu)}#out .card.shut>h2::after{content:' ▸'}#out .card.shut>:not(h2){display:none}
 .hc{text-align:center;min-width:56px}.sub{height:110px}.lab{font-size:11px;color:var(--mu);margin-top:6px}
+#bl{max-height:340px;overflow:auto}#bl .chip:hover,#btabs .chip:hover{border-color:var(--ac)}
 @media(max-width:600px){.nav{order:3}}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:14px}
 .stat{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px}.stat .big{font-size:18px;line-height:1.3}
@@ -84,6 +85,9 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);white-sp
  <div class="prog hide"><i id="pbar"></i></div>
 </details>
 
+<details class="card" id="brw"><summary>Browse markets (400+ symbols)</summary>
+ <div class="row" style="margin-top:8px"><div class="chips" id="btabs" style="margin:0"></div><input id="bq" placeholder="Filter, e.g. NVD or SOL" size="18"></div>
+ <div id="bl"></div></details>
 <div id="skel" class="skel hide"></div>
 <div id="out" class="hide">
  <div class="card sticky" id="sticky"></div>
@@ -280,8 +284,45 @@ function extras(I,S){const i=I.c.length-1,c=I.c[i],pc=(c/I.c[i-1]-1)*100,ad=I.ad
 const shareURL=()=>location.href.split(/[?#]/)[0]+'?'+new URLSearchParams({m:$('#mkt').value,s:$('#sym').value.trim(),t:[...document.querySelectorAll('#tfs input:checked')].map(x=>x.value).join(',')});
 const copy=async(b,t)=>{const o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied ✓'}catch(e){b.textContent='Copy failed'}setTimeout(()=>b.textContent=o,1400)};
 $('#lk').onclick=e=>copy(e.target,shareURL());$('#cp').onclick=e=>copy(e.target,mdReport());
+const sp=t=>t.split(' ');
+const CAT={
+Crypto:{mkt:'bin',groups:{
+'Majors':sp('BTC ETH BNB SOL XRP ADA DOGE TRX AVAX LINK DOT TON LTC BCH XLM ATOM ETC HBAR').map(x=>x+'USDT'),
+'Layer 1':sp('NEAR APT SUI SEI ALGO ICP FIL VET EGLD FLOW KAVA XTZ EOS NEO ZIL KAS TIA INJ').map(x=>x+'USDT'),
+'Layer 2 & scaling':sp('ARB OP POL STRK IMX MANTA METIS ZK').map(x=>x+'USDT'),
+'DeFi':sp('UNI AAVE MKR CRV SNX LDO COMP SUSHI 1INCH DYDX PENDLE RUNE GMX CAKE JUP ENA ONDO').map(x=>x+'USDT'),
+'AI & data':sp('FET RENDER TAO WLD GRT AR OCEAN AKT ARKM IO').map(x=>x+'USDT'),
+'Infra & oracles':sp('PYTH API3 BAND QNT THETA ANKR').map(x=>x+'USDT'),
+'Meme':sp('SHIB PEPE WIF BONK FLOKI TRUMP PENGU').map(x=>x+'USDT'),
+'Gaming & metaverse':sp('SAND MANA AXS GALA ENJ APE CHZ PIXEL BEAM').map(x=>x+'USDT')}},
+Stocks:{mkt:'td',groups:{
+'Mega-cap tech':sp('AAPL MSFT NVDA GOOGL AMZN META TSLA AVGO ORCL ADBE CRM NFLX AMD INTC CSCO QCOM TXN IBM NOW INTU AMAT MU LRCX KLAC PANW SNPS CDNS'),
+'Software & cloud':sp('SNOW PLTR DDOG NET CRWD ZS MDB SHOP UBER ABNB WDAY TEAM HUBS TWLO DOCU OKTA U RBLX'),
+'Semis & hardware':sp('TSM ASML ARM MRVL ON NXPI ADI SMCI DELL HPQ WDC STX ANET'),
+'Financials':sp('JPM BAC WFC C GS MS BLK SCHW AXP V MA PYPL COF USB PNC BRK.B SPGI MCO COIN HOOD SOFI'),
+'Healthcare':sp('UNH JNJ LLY PFE MRK ABBV TMO ABT DHR BMY AMGN GILD CVS ISRG VRTX REGN MRNA'),
+'Consumer':sp('WMT COST HD LOW TGT NKE SBUX MCD KO PEP PG DIS CMG LULU TJX BKNG MAR F GM'),
+'Energy & industrials':sp('XOM CVX COP SLB OXY EOG BA CAT DE GE HON LMT RTX UPS FDX UNP MMM'),
+'Telecom & media':sp('T VZ TMUS CMCSA WBD SPOT'),
+'ETFs & indices':sp('SPY QQQ DIA IWM VTI VOO VGT XLF XLE XLK XLV ARKK GLD SLV TLT HYG EEM EFA VXX SOXX SMH')}},
+Forex:{mkt:'td',groups:{
+'Majors':sp('EUR/USD GBP/USD USD/JPY USD/CHF AUD/USD USD/CAD NZD/USD'),
+'Crosses':sp('EUR/GBP EUR/JPY GBP/JPY AUD/JPY EUR/CHF EUR/AUD EUR/CAD GBP/CHF GBP/AUD GBP/CAD CAD/JPY CHF/JPY NZD/JPY AUD/NZD AUD/CAD'),
+'Emerging & Asia':sp('USD/SGD USD/HKD USD/MXN USD/ZAR USD/TRY USD/PHP USD/CNY USD/INR USD/SEK USD/NOK'),
+'Metals & commodities':sp('XAU/USD XAG/USD WTI/USD')}}};
+const flat=k=>[...new Set(Object.values(CAT[k].groups).flat())];
+PRE.bin=flat('Crypto');PRE.td=[...flat('Stocks'),...flat('Forex')];
+let bt0='Crypto';
+function browse(){const q=$('#bq').value.trim().toUpperCase();
+ $('#btabs').innerHTML=Object.keys(CAT).map(k=>`<span class="chip ${k==bt0?'on':''}" data-k="${k}">${k}</span>`).join('');
+ let g=Object.entries(CAT[bt0].groups);
+ if(bt0=='Crypto'&&window._b&&window._b.length){g=g.map(([n,a])=>[n,a.filter(x=>window._b.includes(x))]);g.push(['All Binance USDT pairs',window._b])}
+ $('#bl').innerHTML=g.map(([n,a])=>{const f=a.filter(x=>!q||x.includes(q)),m=f.slice(0,150);return m.length?`<div class="lab">${n} (${f.length})</div><div class="chips">${m.map(x=>`<span class="chip" data-s="${x}">${x}</span>`).join('')}</div>`:''}).join('')||'<p class="muted">No matches.</p>'}
+$('#bq').oninput=browse;
+$('#brw').onclick=e=>{const d=e.target.dataset;if(d.k){bt0=d.k;browse()}else if(d.s){$('#mkt').value=CAT[bt0].mkt;presets();$('#sym').value=d.s;run()}};
+browse();
 async function loadSyms(){if(!window._b){try{const d=await getJ('https://data-api.binance.vision/api/v3/ticker/price');window._b=d.map(x=>x.symbol).filter(x=>x.endsWith('USDT')&&!/(UP|DOWN)USDT$/.test(x)).sort()}catch(e){window._b=[]}}
- if($('#mkt').value=='bin')$('#presets').innerHTML=[...new Set([...PRE.bin,...window._b])].map(x=>`<option>${x}</option>`).join('')}
+ if($('#mkt').value=='bin')$('#presets').innerHTML=[...new Set([...PRE.bin,...window._b])].map(x=>`<option>${x}</option>`).join('');browse()}
 let sd,ar;$('#sym').oninput=()=>{if($('#mkt').value!='td')return;clearTimeout(sd);sd=setTimeout(async()=>{const q=$('#sym').value.trim();if(q.length<2)return;try{const d=await getJ('https://api.twelvedata.com/symbol_search?outputsize=10&symbol='+encodeURIComponent(q));$('#presets').innerHTML=(d.data||[]).map(x=>`<option value="${x.symbol}" label="${x.instrument_name} · ${x.exchange}">`).join('')}catch(e){}},350)};
 $('#ar').onchange=()=>{clearInterval(ar);const n=+$('#ar').value;if(n)ar=setInterval(()=>R&&run(true),n*1000)};
 document.querySelectorAll('#out .card>h2').forEach(h=>h.onclick=()=>h.parentElement.classList.toggle('shut'));
