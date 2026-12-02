@@ -11,9 +11,10 @@
 <meta property="og:description" content="Pick a market, get a multi-timeframe technical analysis report with indicators, levels and a backtest.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="assets/og-image.png">
-<!-- For link previews to work everywhere, change the og:image value above to your full URL, e.g. https://USERNAME.github.io/REPO/assets/og-image.png -->
+<!-- The deploy workflow rewrites og:image to an absolute URL automatically. -->
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <meta name="twitter:card" content="summary_large_image">
-<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="js/vendor/lightweight-charts.standalone.production.js"></script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -36,7 +37,7 @@
  <details class="more"><summary>More options</summary><div class="row" style="margin-top:8px">
   <label>Compare with<input id="cmp" placeholder="ETHUSDT, SOLUSDT" size="18"></label>
   <label>Auto-refresh<select id="ar"><option value="0">Off</option><option value="60">1 min</option><option value="300">5 min</option></select></label></div>
-  <div class="row" style="margin-top:6px"><label class="chk"><input type="checkbox" id="closed"> Ignore the still-forming candle</label><label class="chk"><input type="checkbox" id="notify"> Notify me when the bias changes (works with auto-refresh)</label></div></details>
+  <div class="row" style="margin-top:6px"><label class="chk"><input type="checkbox" id="closed"> Ignore the still-forming candle (crypto and intraday)</label><label class="chk"><input type="checkbox" id="notify"> Notify me when the bias changes (needs auto-refresh and this tab open)</label></div></details>
  <div class="row" style="margin-top:14px"><button class="p big-btn" id="go">Analyze ▶</button><button id="save">★ Save symbol</button></div>
  <select id="mkt" class="hide"><option value="bin">Crypto (Binance)</option><option value="td">Stocks / Forex (Twelve Data)</option></select>
  <datalist id="presets"></datalist>
@@ -58,11 +59,12 @@
  <div class="card"><h2 id="dtitle">Chart</h2><div class="chips" id="ovl"></div><div id="lg" class="lg"></div><div id="chart"></div><div class="lab">RSI 14</div><div id="p-rsi" class="sub"></div><div class="lab">MACD</div><div id="p-macd" class="sub"></div><div class="lab">Stochastic RSI</div><div id="p-srsi" class="sub"></div></div>
  <div class="card"><h2>Indicators</h2><div class="chips" id="catf"></div><div class="scroll"><table id="ind"></table></div></div>
  <div class="card"><h2>Levels &amp; volatility</h2><div id="lv"></div></div>
- <div class="card"><h2>Backtest of the composite signal <span class="muted">(selected timeframe)</span></h2><label class="sl">Fee + slippage per side <input id="fee" type="number" min="0" max="2" step="0.05" value="0.10" style="width:80px;flex:none"> %</label><div id="bt"></div></div>
+ <div class="card"><h2>Backtest of the composite signal <span class="muted">(selected timeframe)</span></h2><label class="sl">Fee + slippage per side <input id="fee" type="number" min="0" max="2" step="0.05" value="0.10" style="width:80px;flex:none"> %</label><label class="sl">Enter when score ≥ <input id="thin" type="number" step="0.05" value="0.20" style="width:80px;flex:none"> exit when ≤ <input id="thout" type="number" step="0.05" value="0" style="width:80px;flex:none"></label><div id="bt"></div></div>
  <div class="card shut" id="scc"><h2>How scoring works &amp; weights</h2><div id="scw"></div></div>
  <div class="card hide" id="cmpc"><h2>Comparison</h2><div class="scroll"><table id="cmpt"></table></div></div>
  <div class="row"><button id="md">Download report (.md)</button><button id="pr">Print / save PDF</button><button id="png">Save as image</button><button id="cp">Copy report text</button><button id="lk">Copy share link</button></div>
  <p class="muted">Educational only, not financial advice. Indicators lag and often conflict in ranging markets.</p>
+ <p class="muted">Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>. Data from Binance, Kraken and Twelve Data.</p>
 </div>
 <p id="msg" class="muted" aria-live="polite"></p>
 <div id="toast" class="toast hide" role="status"></div>

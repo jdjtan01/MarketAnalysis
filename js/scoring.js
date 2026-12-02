@@ -16,7 +16,7 @@ function scoreAt(I,i){const rows=[],add=(cat,name,val,s,fmt=2)=>{if(ok(val)&&ok(
  const cats={};let tw=0,ts=0;
  for(const k in CATW){const a=rows.filter(x=>x.cat==k);if(a.length){cats[k]=a.reduce((s,x)=>s+x.s,0)/a.length;ts+=cats[k]*CATW[k];tw+=CATW[k]}}
  return{rows,cats,total:tw?ts/tw:0}}
-const lbl=s=>s>.4?'Strong bullish':s>.15?'Bullish':s<-.4?'Strong bearish':s<-.15?'Bearish':'Neutral';
-const cls=s=>s>.15?'up':s<-.15?'dn':'nt';
+const lbl=s=>s>CUT.s?'Strong bullish':s>CUT.p?'Bullish':s<-CUT.s?'Strong bearish':s<-CUT.p?'Bearish':'Neutral';
+const cls=s=>s>CUT.p?'up':s<-CUT.p?'dn':'nt';
 const sig=s=>s>.25?'Bullish':s<-.25?'Bearish':'Neutral';
 const sg=x=>(x>0?'+':'')+x.toFixed(2);

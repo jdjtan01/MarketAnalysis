@@ -20,3 +20,6 @@ function build(dir){const C=[];let p=100;for(let i=0;i<400;i++){p*=1+dir*.004+((
 test('scores stay within -1..+1 and follow the trend direction',()=>{const up=L.calc(build(1)),dn=L.calc(build(-1)),a=L.scoreAt(up,399).total,b=L.scoreAt(dn,399).total;assert.ok(a>0.1,'uptrend '+a);assert.ok(b<-0.1,'downtrend '+b);for(const i of [250,300,399]){assert.ok(Math.abs(L.scoreAt(up,i).total)<=1);assert.ok(Math.abs(L.scoreAt(dn,i).total)<=1)}});
 test('labels match thresholds',()=>{assert.strictEqual(L.lbl(.5),'Strong bullish');assert.strictEqual(L.lbl(.2),'Bullish');assert.strictEqual(L.lbl(0),'Neutral');assert.strictEqual(L.lbl(-.2),'Bearish');assert.strictEqual(L.lbl(-.5),'Strong bearish')});
 test('in a strong trend, overbought readings are damped instead of cancelling the trend',()=>{const S=L.scoreAt(L.calc(build(1)),399);const rsi=S.rows.find(r=>r.name==='RSI 14');assert.strictEqual(rsi.s,-0.5);assert.ok(S.total>0.1)});
+const H=vm.runInContext('({esc,SYM_OK})',ctx);
+test('esc neutralises HTML',()=>assert.strictEqual(H.esc('<img onerror="x">&'),'&lt;img onerror=&quot;x&quot;&gt;&amp;'));
+test('symbol validation accepts real tickers and rejects markup',()=>{for(const g of ['BTCUSDT','EUR/USD','BRK.B','AAPL','XAU/USD'])assert.ok(H.SYM_OK.test(g),g);for(const b of ['<x>','a b','','x'.repeat(30),'a;b','a\"b'])assert.ok(!H.SYM_OK.test(b),b)});

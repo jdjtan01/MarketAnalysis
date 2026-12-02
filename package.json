@@ -1,0 +1,9 @@
+{
+  "name": "market-analyzer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-timeframe technical analysis for crypto, stocks, ETFs and forex",
+  "scripts": { "test": "node --test" },
+  "devDependencies": { "jsdom": "^31.0.1" },
+  "license": "MIT"
+}
