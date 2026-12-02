@@ -25,6 +25,8 @@ let errs=[];w.addEventListener('error',e=>errs.push(e.message));
 const fails=[];const ok=(c,m)=>{if(!c)fails.push(m)};
 await wait(300);
  ok($('#empty')&&!$('#empty').classList.contains('hide'),'empty state shown before analysis');
+ ok($('#key').value.length>10&&$('#key').value===w.eval("typeof DEFAULT_KEY!='undefined'?DEFAULT_KEY:''"),'key box is pre-filled with the default key');
+
  $('#go').click();await wait(900);
  ok(!$('#out').classList.contains('hide'),'report rendered');
  ok(/▲|▼|●/.test($('#overall').textContent),'bias shows direction icon: '+$('#overall').textContent.replace(/\s+/g,' ').slice(0,60));
@@ -95,6 +97,12 @@ await wait(300);
  // kraken tries the USD pair when the USDT pair is unknown
  const seen=[];w.eval("CACHE.clear()");const f2=w.fetch;w.fetch=u=>{seen.push(u);if(u.includes('binance')&&u.includes('klines'))return Promise.resolve({ok:false,status:451,json:()=>({})});if(/pair=XBTUSDT&/.test(u))return Promise.resolve({ok:true,status:200,json:()=>({error:['EQuery:Unknown asset pair'],result:{}})});return f2(u)};
  $('#go').click();await wait(1500);ok(seen.some(u=>/pair=XBTUSD&/.test(u))&&/Kraken/.test($('#dq').textContent),'Kraken fallback retried with the USD pair');w.fetch=f2;
+ // missing key: guide the user to the key box
+ $('#mkt').value='td';$('#key').value='';$('#sym').value='AAPL';$('#go').click();await wait(300);
+ ok(!$('#keyw').classList.contains('hide')&&$('#keyw').classList.contains('need'),'key box is revealed and highlighted');
+ ok(d.activeElement===$('#key'),'cursor is placed in the key box');
+ ok(/twelvedata\.com\/register/.test($('#msg').innerHTML)&&/needs a free/.test($('#msg').textContent),'message explains and links to sign-up');
+ $('#key').value='x';$('#key').dispatchEvent(new w.Event('input'));ok(!$('#keyw').classList.contains('need'),'highlight clears once you type');
  // stocks: daily candles note, and rate-limit heads-up
  w.eval("CACHE.clear()");$('#mkt').value='td';$('#key').value='demo';$('#sym').value='AAPL';$('#go').click();await wait(1800);
  ok(/unfinished session/.test($('#dq').textContent)&&/Twelve Data/.test($('#dq').textContent),'stock daily candles carry the unfinished-session note');

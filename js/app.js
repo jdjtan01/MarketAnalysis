@@ -19,13 +19,16 @@ async function analyze(mkt,sym,key,tfs,prog){const res={},errs={};let k=0;
   prog&&prog(++k,tfs.length,tf)}
  if(!Object.keys(res).length)throw new Error(Object.entries(errs).map(([t,m])=>`${t}: ${m}`).join(' · ')||'No data');
  return{sym,mkt,res,errs,...agg(res),time:new Date().toISOString()}}
+function needKey(){const w=$('#keyw'),k=$('#key');w.classList.remove('hide');w.classList.add('need');$('#ctl').open=true;
+ $('#msg').innerHTML='<span class="err">This market needs a free Twelve Data API key.</span> <a href="https://twelvedata.com/register" target="_blank" rel="noopener">Get one here</a>, paste it in the highlighted box, then press Analyze.';
+ k.scrollIntoView({behavior:'smooth',block:'center'});k.focus({preventScroll:true})}
 async function run(auto){
  resolveSym();
  const mkt=$('#mkt').value,sym=$('#sym').value.trim(),key=$('#key').value.trim(),tfs=[...document.querySelectorAll('#tfs input:checked')].map(x=>x.value),extra=$('#cmp').value.split(',').map(x=>x.trim()).filter(x=>x&&SYM_OK.test(x));
  if(!sym||!tfs.length||$('#go').disabled)return;
  if(!SYM_OK.test(sym)){setMsg('Symbols can only contain letters, digits and . / : _ -');return}
  if(mkt=='td'){const n=(1+extra.length)*tfs.length;if(n>8)toast(`Heads-up: ${n} requests on Twelve Data’s free limit (8 per minute) will take about ${Math.ceil(n/8)} minutes.`)}
- if(mkt=='td'&&!key){$('#msg').innerHTML='<span class="err">Enter a Twelve Data API key.</span>';return}
+ if(mkt=='td'&&!key){needKey();return}
  if(mkt=='td')st.set('tdkey',key);
  $('#go').disabled=true;const pb=$('#pbar').parentElement;pb.classList.remove('hide');$('#pbar').style.width='0';if(!R)$('#skel').classList.remove('hide');
  try{R=await analyze(mkt,sym,key,tfs,(k,n,tf)=>{$('#pbar').style.width=(k/n*100)+'%';$('#msg').textContent=`Fetched ${tf} (${k}/${n})…`});
@@ -240,6 +243,7 @@ function png(){const{res,sym,overall}=R,W=1200,H=720,cv=document.createElement('
  T('Educational only, not financial advice · '+new Date(R.time).toLocaleString(),48,H-62,'13px',g('--mu'));
  cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=sym.replace(/\W/g,'')+'-analysis.png';a.click()})}
 $('#png').onclick=png;
+$('#key').addEventListener('input',()=>$('#keyw').classList.remove('need'));
 async function loadSyms(){if(!window._b){try{const d=await getJ('https://data-api.binance.vision/api/v3/ticker/price');window._b=d.map(x=>x.symbol).filter(x=>x.endsWith('USDT')&&!/(UP|DOWN)USDT$/.test(x)).sort()}catch(e){window._b=[]}}
  if($('#mkt').value=='bin')$('#presets').innerHTML=[...new Set([...PRE.bin,...window._b])].map(x=>`<option value="${x}" label="${nameOf(x)}">`).join('');browse()}
 let sd,ar;$('#sym').oninput=()=>{if($('#mkt').value!='td')return;clearTimeout(sd);sd=setTimeout(async()=>{const q=$('#sym').value.trim();if(q.length<2)return;try{const d=await getJ('https://api.twelvedata.com/symbol_search?outputsize=10&symbol='+encodeURIComponent(q));window._ts={q,items:(d.data||[]).slice(0,10).map(x=>({x:x.symbol,n:x.instrument_name+' · '+x.exchange}))};browse();suggest();$('#presets').innerHTML=(d.data||[]).map(x=>`<option value="${esc(x.symbol)}" label="${esc(x.instrument_name)} · ${esc(x.exchange)}">`).join('')}catch(e){}},350)};
@@ -248,5 +252,5 @@ document.querySelectorAll('#out .card>h2').forEach(h=>h.onclick=()=>{h.parentEle
 function setTheme(t){document.documentElement.dataset.theme=t;$('#theme').textContent=t=='dark'?'☀ Light':'🌙 Dark';st.set('theme',t);if(R)drawChart(R.res[sel].I)}
 $('#theme').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');
 setTheme(st.get('theme',matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
-$('#key').value=st.get('tdkey','');presets();wl();recent();browse();
+$('#key').value=st.get('tdkey','')||(typeof DEFAULT_KEY!='undefined'?DEFAULT_KEY:'');presets();wl();recent();browse();
 {const q=new URLSearchParams(location.search);if(q.get('s')){if(q.get('m'))$('#mkt').value=q.get('m');presets();$('#sym').value=q.get('s');bt0=clsOf(q.get('s'),$('#mkt').value);browse();if(q.get('t')){const t=q.get('t').split(',');document.querySelectorAll('#tfs input').forEach(x=>x.checked=t.includes(x.value))}setTimeout(run,0)}}

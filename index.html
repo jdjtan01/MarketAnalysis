@@ -28,7 +28,7 @@
  <div class="step"><b>1</b>Choose a market</div>
  <div class="tiles" id="tiles"></div>
  <div class="step"><b>2</b>Pick a symbol <span class="muted">(search by ticker or name, browse the chips, or type your own)</span></div>
- <div class="row"><label style="flex:1;min-width:200px;position:relative">Search or enter symbol<input id="sym" value="BTCUSDT" autocomplete="off" placeholder="Search: NVDA, nvidia, bitcoin, peso…"><div id="sg" class="sg hide"></div></label><label id="keyw" class="hide">Twelve Data API key<input id="key" type="password" placeholder="paste free key" size="18"></label></div>
+ <div class="row"><label style="flex:1;min-width:200px;position:relative">Search or enter symbol<input id="sym" value="BTCUSDT" autocomplete="off" placeholder="Search: NVDA, nvidia, bitcoin, peso…"><div id="sg" class="sg hide"></div></label><label id="keyw" class="hide">Twelve Data API key <small><a href="https://twelvedata.com/register" target="_blank" rel="noopener">get a free key</a></small><input id="key" type="password" placeholder="paste free key" size="18"></label></div>
  <div class="chips" id="gpills"></div>
  <div id="bl"></div>
  <div class="chips" id="rc"></div><div class="chips" id="wl"></div>
@@ -70,6 +70,7 @@
 <div id="toast" class="toast hide" role="status"></div>
 </main>
 
+<script src="js/default-key.js"></script>
 <script src="js/config.js"></script>
 <script src="js/indicators.js"></script>
 <script src="js/scoring.js"></script>

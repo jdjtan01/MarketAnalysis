@@ -27,7 +27,7 @@ Open `index.html` in a browser, or serve the folder (`python3 -m http.server`) a
 | Crypto | Binance public market data, Kraken as automatic fallback (USDT, USDC, USD, BTC, ETH, EUR pairs) | No |
 | Stocks, ETFs, forex, metals | [Twelve Data](https://twelvedata.com) | Yes. Free Basic plan: 8 requests/minute, 800/day, US markets, forex and crypto. Metals and non-US markets may need a paid plan. |
 
-The Twelve Data key is pasted in the app and stored only in your browser's `localStorage`. Never commit a key to the repository. Philippine and other non-US stock exchanges are not covered by the free plan.
+The key is pre-filled from `js/default-key.js` (or paste one in the app; it is then kept in your browser's `localStorage`). **Anything committed to a public repository or served on a public site is visible to everyone**, so if the repo or Pages site is public, delete `js/default-key.js` (or add it to `.gitignore`) and enter the key in the app instead, or make the repo private. If a key leaks, generate a new one in your Twelve Data dashboard. Philippine and other non-US stock exchanges are not covered by the free plan.
 
 ## How scoring works
 Each indicator votes from -1 (bearish) to +1 (bullish). Votes are averaged per category (trend 40%, momentum 30%, volume 20%, volatility 10%), then timeframes are combined with higher timeframes weighted more. When ADX is 25 or higher, oscillator extremes that go against the trend count half. The MACD vote scales with the histogram size relative to ATR. All weights and the Bullish/Strong cut-offs can be changed in the in-app "How scoring works" panel, which also lists every rule.
